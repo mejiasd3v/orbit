@@ -20,7 +20,7 @@ import {
 import { Danger, Paperclip2, TextBlock, Trash, Xmark as X } from 'reicon-react'
 import { toast } from 'sonner'
 import { cn } from 'cn'
-import type { MailDraft, MailDraftFile, MailFromAddress, MailSnippet } from '@orbit/api/generated/types.gen'
+import type { MailDraft, MailDraftFile, MailFromAddress } from '@orbit/api/generated/types.gen'
 import { ApiProblem } from '@orbit/api/problem'
 import { confirmAction } from '@/components/common/confirmAction'
 import { Tip } from '@/components/common/Tip'
@@ -31,10 +31,12 @@ import { ShortcutKeys } from '@/shortcuts/Shortcut'
 import { useIsPhone } from '@/features/chat/pages/useChatViewport'
 import { problemText, type DraftText } from '../mailLib'
 import { useDeleteDraft, useRemoveDraftFile, useSaveDraft, useSetDraftFileLink, useUploadDraftFile } from '../api/mutations'
+import { useBookingPages } from '../api/bookings'
 import { fetchDraftFile, useDraft, useDraftCheck, useFromAddresses, useSnippets, useThread } from '../api/queries'
 import { useWorkspace } from '@/features/workspaces/workspaceContext'
 import { useQueryClient } from '@tanstack/react-query'
 import { mailKeys } from '../api/keys'
+import { bookingSnippets } from '../bookingLib'
 import { isUntouchedDraft, notReadyText, recipientsKey, type SuppressedRecipient } from './composeLib'
 import { createInlineImages } from './inlineImages'
 import { ComposerFiles, type PendingUpload } from './ComposerFiles'
@@ -250,7 +252,9 @@ function ComposerBody({
   }, [])
 
   const thread = useThread(draft.thread_id ?? null)
-  const snippets = useSnippets()
+  const savedSnippets = useSnippets()
+  const bookingPages = useBookingPages()
+  const snippets = [...(savedSnippets.data ?? []), ...bookingSnippets(bookingPages.data ?? [])]
   const deleteDraft = useDeleteDraft()
   const upload = useUploadDraftFile(draftId)
   const removeFile = useRemoveDraftFile(draftId)
@@ -667,7 +671,7 @@ function ComposerBody({
               ref={editor}
               initialHtml={initial.body_html}
               signatureHtml={signatureOf(initial.from_address_id)}
-              snippets={snippets.data ?? NO_SNIPPETS}
+              snippets={snippets}
               onChange={onBodyChange}
               onPasteFiles={addToText}
               resolveImage={inlineImages.resolve}
@@ -716,7 +720,7 @@ function ComposerBody({
               <Paperclip2 />
             </Button>
           </Tip>
-          {(snippets.data?.length ?? 0) > 0 ? (
+          {snippets.length > 0 ? (
             <Tip
               label={
                 <span className="flex items-center gap-2">
@@ -762,8 +766,6 @@ function ComposerBody({
     </div>
   )
 }
-
-const NO_SNIPPETS: MailSnippet[] = []
 
 function Banner({ children, actions }: { children: ReactNode; actions?: ReactNode }) {
   return (

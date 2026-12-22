@@ -206,8 +206,13 @@ var details = map[string]string{
 	"link_inline":          "An image in the message body cannot be sent as a link.",
 	"link_origin_missing": "File links need a public address for this Orbit server (ORBIT_PUBLIC_ORIGIN or " +
 		"ORBIT_MAIL_CONTENT_ORIGIN).",
-	"inline_not_image": "Only a PNG, JPEG, GIF or WebP image can go in the message body.",
-	"reserved_address": "This address is reserved for bounces. Choose another one.",
+	"inline_not_image":    "Only a PNG, JPEG, GIF or WebP image can go in the message body.",
+	"reserved_address":    "This address is reserved for bounces. Choose another one.",
+	"slot_taken":          "This time is no longer free. Choose another one.",
+	"booking_limit":       "This email address has too many bookings to come with this host.",
+	"booking_unavailable": "This page cannot take bookings at the moment. Try again later, or write to the host.",
+	"booking_started":     "This booking has started or is over, so it cannot be cancelled.",
+	"booking_pages_limit": "You can have up to 50 booking pages.",
 }
 
 // notReadyDetail is not_ready_detail; the code is the reason's own text (not_ready_code).
@@ -264,7 +269,7 @@ func problem(err error) error {
 			"The workspace is over its storage quota.")
 	case mailstore.KindRateLimited:
 		return httpx.NewError(http.StatusTooManyRequests, "rate_limited", "Too many requests",
-			"Too many downloads. Try again later.")
+			"Too many requests. Try again later.")
 	}
 	slog.Error("mail request", "error", err)
 	return httpx.Internal(err)

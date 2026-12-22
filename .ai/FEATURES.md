@@ -719,7 +719,7 @@ Core files: server `internal/calendar` (`store.go` calendars and access, `events
 - `/calendar?view=day|week|month&date=&event=` (sidebar, `g l`, ⌘K). The view and the filter stay in this browser.
 - Each member has one personal calendar (made on the first read), which only they see. Shared calendars are for all
   members: everybody adds and changes events; its maker, owners and admins rename and delete it. Guests have no calendar.
-- An event has a time or whole days, a place, a description, a zone, people, a repeat and a reminder. Its people
+- An event has a time or whole days, a place, a description, a zone, people, a repeat, a reminder and **Busy**. Its people
   see it wherever it is, get an Activity notice (`event_invited`) and answer it; only who may edit the calendar changes it.
 - Whole days are UTC midnights with an end that is not included, and show on the same days in every zone.
 - Repeats (`day`, `week` with weekdays, `month`, `year`, an interval, a last day) keep the local time of the event's zone.
@@ -727,7 +727,7 @@ Core files: server `internal/calendar` (`store.go` calendars and access, `events
   and makes an event of its own.
 - Reminders: `calendar_events.remind_at` is the next one; a loop on every server adds an `event_reminder` notice, once for
   each person, which the inbox pushes. One over an hour late is dropped. Push has its own setting (`calendar`).
-- `GET /calendar` (at most 100 days) also gives the tasks with a deadline the reader sees.
+- `GET /calendar` (at most 100 days) also gives the tasks with a deadline the reader sees and their own bookings.
 - Every write records an audit row, so open calendars refresh through the workspace events.
 - Mobile (`apps/mobile/src/app/(tabs)/calendar.tsx`, from the drawer): an agenda of one month in place of the grids, with the
   same details, form, answers and notices. It has no **Last day** field, and its task filter is mine, all or none.
@@ -815,6 +815,22 @@ providers and outgoing routes in one Providers card (**Add provider** → Incomi
 sending by workspace with Resume). Admin → Limits has its own sidebar menu (Workspaces, Email). Shortcuts (listed in the shortcut help, from `shortcuts/commands.ts`): `c`, `r`, `a`, `f`,
 `⌘Enter` send, `⌘⇧Enter` send and archive, `⌘⇧E` pop out, `Esc` minimize, global "New email" in ⌘K.
 
+Booking pages (migration `20261222152620_mail_booking`; `internal/mailstore/booking.go`, `internal/mailroutes/bookings.go`,
+`internal/mail/calendar.go`, MCP `tools_bookings.go`; operator guide `docs/operations.md#booking-pages`):
+
+- A member's pages (`mail_booking_pages`: weekly hours, zone, duration, buffer, notice, horizon) at `/book/<slug>`, and the
+  booked times (`mail_bookings`). Web: `/mail/bookings` (`pages/BookingsPage.tsx`), the public pages `/book/:slug` and
+  `/booking/:token` outside `AuthGate`, and active pages as **Booking link** entries of the composer's `;` menu.
+- `book` checks the time and writes the booking, its `mail_outbound` row and the job in one `WorkspaceTransaction`, so a
+  time is booked once. The mail is an outbound without a draft (`auto_reply` JSON with `booking`), like a vacation reply, with a
+  `text/calendar` alternative. The release files its thread in the inbox, unread, and makes the guest's token (hashed in
+  `mail_bookings`, masked in the stored text).
+- Mobile has the Bookings page (`app/(tabs)/mail/bookings.tsx`), but no booking links in its composer.
+- A busy event of the host's Orbit calendar takes the time (`calendar.Busy`).
+- Not there: busy times from calendars outside Orbit, moving a booking (cancel and book again), reminders, team pages,
+  questions of your own, the public REST API. An answer to the invitation (iTIP `REPLY`) arrives as mail and changes nothing.
+  Invitations were checked with Mailpit only, not in Gmail, Outlook or Apple Mail.
+
 Not done yet (mail stays **Beta** until slices 1 to 5 are done):
 
 - Checked only by automated tests: no real mail from Gmail or Outlook in direct, relay or any provider route, no real
@@ -822,7 +838,9 @@ Not done yet (mail stays **Beta** until slices 1 to 5 are done):
   click-through of the UI in a browser (the composer, the lists and the settings were not walked through).
 - PostShiba sends through SMTP: its HTTP inject is not used (it may run a template engine over the message).
   Postmark and Resend raw pass-through (tracking headers) is not verified. Cloudflare Email Sending is Beta.
-- Mobile has no mail screens: the mail app, its settings, the Mail badge and the PDF preview are web only.
+- Mobile has the mail app (`apps/mobile/src/app/(tabs)/mail`, `app/mail/compose.tsx`; details in `apps/mobile/README.md`),
+  Settings → Mail, Admin → Mail and the Mail badge. Its composer has a plain-text body and no file attachments, no send
+  later and no snippets; files open in the system preview.
 - Known limits: forwarded files cannot be sent as links (a forward over the route limit cannot be sent); a Bcc
   recipient who replies counts as external; a Bcc-only message shows no recipients in Sent; a late DSN after a Retry
   is ignored (the retried recipient stays `delivered`); the SES and Mailgun sandbox refusals of an unverified

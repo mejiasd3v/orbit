@@ -394,7 +394,7 @@ function mailHref(params: { tab?: MailTab; mailbox?: string; label?: string }): 
 }
 
 /**
- * The Mail area (the web's `FolderRail` in the sidebar): Compose, the inbox of every mailbox, Starred, the folders, each
+ * The Mail area (the web's `FolderRail` in the sidebar): Compose, the inbox of every mailbox, Starred, the folders, Bookings, each
  * mailbox with its unread count (when there are several) and the labels. With a mailbox open, the folders are that
  * mailbox's. The last row opens the mailbox settings, or the mail preferences of a member.
  */
@@ -429,6 +429,7 @@ function MailArea({ onList, onBack, go }: { onList: boolean; onBack: () => void;
       {folders.map((entry) =>
         row({ label: TAB_INFO[entry].label, icon: TAB_INFO[entry].icon, href: mailHref({ tab: entry, mailbox: scope }), active: onTab(entry), badge: entry === 'spam' ? unread(scope, 'spam') : undefined }),
       )}
+      {mailboxes.length > 0 ? row({ label: 'Bookings', icon: 'calendar', href: '/mail/bookings', active: pathname === '/mail/bookings' }) : null}
       {mailboxes.length > 1 ? <Section label="Mailboxes" /> : null}
       {mailboxes.length > 1
         ? mailboxes.map((mailbox) =>

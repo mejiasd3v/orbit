@@ -49,6 +49,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/coollabsio/orbit/server/internal/identity"
 	"github.com/coollabsio/orbit/server/internal/live"
 	"github.com/coollabsio/orbit/server/internal/mail"
 	"github.com/coollabsio/orbit/server/internal/platform/db"
@@ -253,11 +254,18 @@ func bracketed(messageID string) string {
 	return "<" + messageID + ">"
 }
 
-// autoDraft is the draft a vacation reply is sent as (never stored).
+// autoDraft is the draft a vacation reply or a booking's mail is sent as (never stored). Without a parent it is a new
+// message.
 func autoDraft(auto *autoReply, mailboxID id.ID, now timestamp.Millis) (Draft, error) {
 	fromAddressID, err := parseID(auto.FromAddressID)
 	if err != nil {
 		return Draft{}, err
+	}
+	draft := Draft{ID: id.New(), MailboxID: mailboxID, FromAddressID: fromAddressID, Mode: DraftModeNew,
+		To: []string{auto.To}, Cc: []string{}, Bcc: []string{}, Subject: auto.Subject, BodyHTML: auto.BodyHTML,
+		Version: 0, Files: []DraftFile{}, CreatedAt: now, UpdatedAt: now}
+	if auto.Booking != nil && auto.ParentMessageID == "" {
+		return draft, nil
 	}
 	threadID, err := parseID(auto.ThreadID)
 	if err != nil {
@@ -267,10 +275,8 @@ func autoDraft(auto *autoReply, mailboxID id.ID, now timestamp.Millis) (Draft, e
 	if err != nil {
 		return Draft{}, err
 	}
-	return Draft{ID: id.New(), MailboxID: mailboxID, FromAddressID: fromAddressID, ThreadID: &threadID,
-		ParentMessageID: &parentID, Mode: DraftModeReply, To: []string{auto.To}, Cc: []string{}, Bcc: []string{},
-		Subject: auto.Subject, BodyHTML: auto.BodyHTML, Version: 0, Files: []DraftFile{}, CreatedAt: now,
-		UpdatedAt: now}, nil
+	draft.Mode, draft.ThreadID, draft.ParentMessageID = DraftModeReply, &threadID, &parentID
+	return draft, nil
 }
 
 // knownNames is the display names the recipients are known by in mail the mailbox received (the newest name of
@@ -472,6 +478,8 @@ func (s *Store) ReleaseBetween(ctx context.Context, outboundID id.ID, hostname *
 		return nil, err
 	}
 	var draft *Draft
+	// The guest's link to cancel is made here, so nothing keeps its token while the message waits.
+	var cancelToken, cancelURL string
 	switch {
 	case draftID != nil:
 		loaded, err := loadDraft(ctx, read, *membershipID, *draftID)
@@ -482,6 +490,11 @@ func (s *Store) ReleaseBetween(ctx context.Context, outboundID id.ID, hostname *
 			return nil, err
 		}
 	case auto != nil:
+		if auto.Booking != nil && auto.Booking.Method == mail.CalendarRequest {
+			cancelToken = identity.GenerateOpaqueToken()
+			cancelURL = s.publicOrigin + "/booking/" + cancelToken
+			auto.BodyHTML += bookingCancelBlock(cancelURL)
+		}
 		built, err := autoDraft(auto, mailboxID, now)
 		if err != nil {
 			return nil, err
@@ -737,6 +750,12 @@ func (s *Store) ReleaseBetween(ctx context.Context, outboundID id.ID, hostname *
 	if isAuto {
 		composed.ExtraHeaders = [][2]string{{"Auto-Submitted", "auto-replied"}}
 	}
+	var booking *bookingMail
+	if isAuto && auto.Booking != nil {
+		booking = auto.Booking
+		composed.ExtraHeaders = [][2]string{{"Auto-Submitted", "auto-generated"}}
+		composed.Calendar = booking.event(composed.From, now)
+	}
 	unsigned, err := mail.BuildMessage(composed)
 	if err != nil {
 		return nil, Unprocessable("build_failed")
@@ -753,6 +772,9 @@ func (s *Store) ReleaseBetween(ctx context.Context, outboundID id.ID, hostname *
 	// (the database keeps the token's hash only).
 	for _, link := range planned {
 		message.parsed.BodyText = strings.ReplaceAll(message.parsed.BodyText, link.url, "[link]")
+	}
+	if cancelURL != "" {
+		message.parsed.BodyText = strings.ReplaceAll(message.parsed.BodyText, cancelURL, "[link]")
 	}
 	// Derived from the masked text: a URL cut by the snippet limit would no longer match.
 	message.parsed.Snippet = mail.Snippet(message.parsed.BodyText)
@@ -790,7 +812,8 @@ func (s *Store) ReleaseBetween(ctx context.Context, outboundID id.ID, hostname *
 	input := releaseInput{outboundID: outboundID, workspaceID: workspaceID, mailboxID: mailboxID,
 		membershipID: *membershipID, readRelease: readRelease, readAt: readAt, receiptID: receiptID,
 		keyVersion: keyVersion, rawSHA256: rawSHA256, size: size, sender: sender, hostname: hostname,
-		draft: draft, isAuto: isAuto, content: message, recipients: deliverTo, names: names, planned: planned}
+		draft: draft, isAuto: isAuto, isBooking: booking != nil, cancelToken: cancelToken, content: message,
+		recipients: deliverTo, names: names, planned: planned}
 	released, err := s.releaseWrite(ctx, finalization, prepared, &input, now)
 	if released == nil || err != nil {
 		// Lost the claim or failed: the sealed bytes must not count toward the workspace's storage.
@@ -811,6 +834,8 @@ type releaseInput struct {
 	hostname                                         *string
 	draft                                            *Draft
 	isAuto                                           bool
+	isBooking                                        bool
+	cancelToken                                      string
 	content                                          *content
 	recipients                                       []recipientRow
 	names                                            map[string]string
@@ -888,6 +913,17 @@ func (s *Store) releaseWrite(ctx context.Context, finalization *files.UploadFina
 	}
 	if filed == nil {
 		return nil, Conflict("already_filed")
+	}
+	if w.cancelToken != "" {
+		if _, err := tx.ExecContext(ctx, "UPDATE mail_bookings SET token_sha256 = $1 WHERE outbound_id = $2",
+			tokenHash(w.cancelToken), w.outboundID); err != nil {
+			return nil, err
+		}
+	}
+	if w.isBooking {
+		if err := bookingThreadToInbox(ctx, tx, filed.threadID, now); err != nil {
+			return nil, err
+		}
 	}
 	// An automatic reply is not the member's own act: the thread stays as unread as it was.
 	read := !w.isAuto && (!before || (lastReadAt.Valid && lastReadAt.Int64 >= lastMessageAt) ||

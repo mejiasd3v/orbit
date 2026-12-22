@@ -36,6 +36,7 @@ import {
   type MailView,
 } from '@/features/mail/mailLib'
 import { useCommand } from '@/shortcuts/useCommand'
+import { BookingsPage } from './BookingsPage'
 
 /** `POST threads/bulk` takes at most this many ids. */
 const BULK_LIMIT = 100
@@ -60,7 +61,9 @@ const SEND_PANE: Record<'drafts' | 'scheduled' | 'outbox', { title: string; desc
 
 /** `/mail/*`: the mail client (spec §8.3, §9.1). */
 export function MailPage() {
-  const route = parseMailPath(useParams()['*'] ?? '')
+  const path = useParams()['*'] ?? ''
+  if (path === 'bookings') return <BookingsPage />
+  const route = parseMailPath(path)
   if (!route) return <Navigate to="/mail" replace />
   // a new view starts with no selection and no focused row
   return <MailApp key={mailViewKey(route.view)} view={route.view} threadId={route.threadId} />

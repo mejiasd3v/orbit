@@ -12,7 +12,7 @@ import { useCurrentUser } from '@/features/auth/api'
 import { useIsPhone } from '@/features/chat/pages/useChatViewport'
 import { useWeekStart } from '@/features/docs/database/weekStart'
 import { useMailTimeZone } from '@/features/mail/compose/useMailTimeZone'
-import { problemText } from '@/features/mail/mailLib'
+import { mailThreadPath, problemText } from '@/features/mail/mailLib'
 import { useWorkspace } from '@/features/workspaces/workspaceContext'
 import { taskPath } from '@/lib/taskLinks'
 import { useCalendarEvent, useCalendarRange, useCalendars } from '../api'
@@ -56,7 +56,7 @@ function useMinute(): number {
   return now
 }
 
-/** `/calendar?view=&date=&event=`: the member's and the shared calendars, and tasks with a deadline. */
+/** `/calendar?view=&date=&event=`: the member's and the shared calendars, tasks with a deadline, and bookings. */
 export function CalendarPage() {
   const { workspace } = useWorkspace()
   const navigate = useNavigate()
@@ -104,7 +104,8 @@ export function CalendarPage() {
   }
   const openItem = (item: CalendarItem) => {
     if (item.kind === 'event') go({ event: item.event.id, occurrence: item.event.occurrence ?? null, date: anchor })
-    else navigate(`${taskPath({ id: item.task.id })}?${new URLSearchParams({ redirect: `/calendar?${params}` })}`)
+    else if (item.kind === 'task') navigate(`${taskPath({ id: item.task.id })}?${new URLSearchParams({ redirect: `/calendar?${params}` })}`)
+    else navigate(item.booking.thread_id ? mailThreadPath({ kind: 'folder', folder: 'inbox' }, item.booking.thread_id) : '/mail/bookings')
   }
   const closeEvent = () => go({ event: null, occurrence: null }, true)
   const title = view === 'day' ? new Intl.DateTimeFormat(undefined, { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }).format(Date.parse(anchor)) : monthTitle(view === 'week' ? days[3]! : anchor)

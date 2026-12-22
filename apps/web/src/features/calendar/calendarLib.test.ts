@@ -3,7 +3,7 @@ import type { CalendarEvent, CalendarRange } from '@orbit/api/generated/types.ge
 import { calendarItems, clockOf, DEFAULT_FILTER, instantOf, occurrenceOn, placeBars, placeBlocks, reminderText, repeatText, type CalendarItem } from './calendarLib'
 
 const event = (id: string, starts_at: string, ends_at: string, all_day = false) => ({ id, title: id, calendar_id: 'c', starts_at, ends_at, all_day, occurrence: null, people: [] }) as unknown as CalendarEvent
-const range = (events: CalendarEvent[]): CalendarRange => ({ events, tasks: [] })
+const range = (events: CalendarEvent[]): CalendarRange => ({ events, tasks: [], bookings: [] })
 const items = (events: CalendarEvent[], zone: string) => calendarItems(range(events), new Map(), DEFAULT_FILTER, 'me', zone)
 const days = (item: CalendarItem | undefined) => [item?.startDay, item?.endDay]
 
@@ -18,7 +18,7 @@ test('an all-day event keeps its days in every zone, a time goes to its local da
 
 test('tasks follow the person and the project', () => {
   const task = (id: string, project_id: string, assignee_ids: string[]) => ({ id, project_id, project_key: 'P', number: 1, title: id, status_category: 'started', status_color: '#fff', assignee_ids, due_start_at: null, due_at: '2027-01-05T12:00:00Z' })
-  const all = { events: [], tasks: [task('mine', 'p', ['me']), task('hers', 'p', ['ann']), task('other', 'q', ['me'])] }
+  const all = { events: [], bookings: [], tasks: [task('mine', 'p', ['me']), task('hers', 'p', ['ann']), task('other', 'q', ['me'])] }
   const ids = (filter: object) => calendarItems(all, new Map(), { ...DEFAULT_FILTER, ...filter }, 'me', 'UTC').map((item) => item.key)
   expect(ids({})).toEqual(['mine', 'other'])
   expect(ids({ tasks: 'all', project: 'p' })).toEqual(['hers', 'mine'])

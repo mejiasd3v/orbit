@@ -1,6 +1,7 @@
 import { expect, spyOn, test } from 'bun:test'
 import { QueryClient } from '@tanstack/react-query'
 import { emitMailEvent } from './events'
+import { queryKeys } from '@/api/queryKeys'
 import { mailKeys } from './keys'
 
 const W = 'w1'
@@ -41,6 +42,8 @@ test('thread.updated invalidates exactly the thread, the thread lists and the co
     mailKeys.counts(W),
     mailKeys.outboundAll(W),
     mailKeys.draftsAll(W),
+    mailKeys.bookingsAll(W),
+    queryKeys.calendar(W),
     mailKeys.thread(W, 't1'),
   ])
 })
@@ -55,6 +58,8 @@ test('outbound.updated (a failed release) refreshes the outbound views without a
     mailKeys.counts(W),
     mailKeys.outboundAll(W),
     mailKeys.draftsAll(W),
+    mailKeys.bookingsAll(W),
+    queryKeys.calendar(W),
   ])
 })
 
@@ -77,18 +82,20 @@ test('events that arrive during a refresh wait for it and then go out together',
   const keys = () => invalidate.mock.calls.map(([filters]) => filters?.queryKey)
   emitMailEvent(client, W, { type: 'thread.updated', mailbox_id: 'mb1', thread_id: 't1' })
   await settle()
-  expect(keys()).toHaveLength(5)
+  expect(keys()).toHaveLength(7)
   emitMailEvent(client, W, { type: 'thread.updated', mailbox_id: 'mb1', thread_id: 't2' })
   emitMailEvent(client, W, { type: 'thread.updated', mailbox_id: 'mb2', thread_id: 't3' })
   await settle()
-  expect(keys()).toHaveLength(5)
+  expect(keys()).toHaveLength(7)
   for (const resolve of pending.splice(0)) resolve()
   await settle()
-  expect(keys().slice(5)).toEqual([
+  expect(keys().slice(7)).toEqual([
     mailKeys.lists(W),
     mailKeys.counts(W),
     mailKeys.outboundAll(W),
     mailKeys.draftsAll(W),
+    mailKeys.bookingsAll(W),
+    queryKeys.calendar(W),
     mailKeys.thread(W, 't2'),
     mailKeys.thread(W, 't3'),
   ])

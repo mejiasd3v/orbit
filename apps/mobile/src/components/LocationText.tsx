@@ -3,7 +3,7 @@ import { Linking } from 'react-native'
 
 import { Text } from '../ui'
 
-/** The location of an event: a link when it is a web address, else its text; nothing without one. */
+/** The location of an event or a booking: a link when it is a web address, else its text; nothing without one. */
 export function LocationText({ location }: { location: string }) {
   if (!location) return null
   if (!/^https?:\/\/\S+$/.test(location) || !isSafeLinkHref(location)) {

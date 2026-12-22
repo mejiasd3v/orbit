@@ -31,6 +31,8 @@ type Store struct {
 	// Where file links point ({origin}/mail/f/{token}): the content origin, else the public origin. Empty: a
 	// message with a link file is held (link_origin_missing).
 	linkOrigin string
+	// The app's public origin, where booking pages are ({origin}/book/{slug}).
+	publicOrigin string
 }
 
 // NewStore makes the Store.
@@ -41,6 +43,12 @@ func NewStore(database *db.Database, uploads *files.UploadService, appKey [32]by
 // WithLinkOrigin sets the origin of file links.
 func (s *Store) WithLinkOrigin(origin string) *Store {
 	s.linkOrigin = strings.TrimRight(origin, "/")
+	return s
+}
+
+// WithPublicOrigin sets the origin of booking pages.
+func (s *Store) WithPublicOrigin(origin string) *Store {
+	s.publicOrigin = strings.TrimRight(origin, "/")
 	return s
 }
 

@@ -8,7 +8,7 @@ import type { MailFolder, MailPerson, MailThreadSummary, UpdateMailThreadBody } 
 import type { QueryKey } from '@tanstack/react-query'
 
 import type { IconName } from '../ui/Icon'
-import { mailKeys, type ThreadFilter } from './keys'
+import { keys as queryKeys, mailKeys, type ThreadFilter } from './keys'
 
 export type ThreadChange = UpdateMailThreadBody
 
@@ -182,11 +182,12 @@ export function parseMailEvent(value: unknown): MailLiveEvent | null {
   return null
 }
 
-/** What a mail event makes stale: every list, the counts, the outbound views, the drafts, and the changed thread. */
+/** What a mail event makes stale: every list, the counts, the outbound views, the drafts, the bookings (a guest's booking
+ *  or cancellation arrives as mail; the calendar shows them too) and the changed thread. */
 export function mailEventKeys(value: unknown, workspaceId: string): (readonly unknown[])[] {
   const event = parseMailEvent(value)
   if (!event) return []
-  const keys: (readonly unknown[])[] = [mailKeys.lists(workspaceId), mailKeys.counts(workspaceId), mailKeys.outboundAll(workspaceId), mailKeys.drafts(workspaceId)]
+  const keys: (readonly unknown[])[] = [mailKeys.lists(workspaceId), mailKeys.counts(workspaceId), mailKeys.outboundAll(workspaceId), mailKeys.drafts(workspaceId), mailKeys.bookingsAll(workspaceId), queryKeys.calendarRanges(workspaceId)]
   if (event.type === 'thread.updated') keys.push(mailKeys.thread(workspaceId, event.thread_id))
   return keys
 }
@@ -196,9 +197,10 @@ export function mailEventKeys(value: unknown, workspaceId: string): (readonly un
 /**
  * The app route of a web `/mail…` path (after `/mail`): `t/<id>` at the end opens the thread, a folder or `starred`
  * opens that tab. A mailbox's folder opens the folder of every mailbox (the phone has no mailbox views), a label the
- * inbox.
+ * inbox. `bookings` is its own page.
  */
 export function mailRoute(parts: string[]): string {
+  if (parts[0] === 'bookings') return '/mail/bookings'
   if (parts.length >= 2 && parts[parts.length - 2] === 't') return `/mail/${encodeURIComponent(parts[parts.length - 1]!)}`
   const tab = [...parts].reverse().find((part) => (MAIL_TABS as readonly string[]).includes(part))
   return tab && tab !== 'inbox' ? `/mail?tab=${tab}` : '/mail'

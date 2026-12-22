@@ -64,7 +64,7 @@ func buildMailTransport(m *Mount) (*mailTransport, error) {
 		linkOrigin = *cfg.Mail.ContentOrigin
 	}
 	store := mailstore.NewStore(m.DB, m.Uploads, [32]byte(*cfg.AppKey)).WithCloud(cfg.Billing != nil).
-		WithLinkOrigin(linkOrigin)
+		WithLinkOrigin(linkOrigin).WithPublicOrigin(cfg.HTTP.PublicOrigin)
 	t := &mailTransport{Mail: store, ImageProxy: imageproxy.New()}
 	t.Hostname = maildns.NewMailHostname(cfg.Mail.Hostname, cfg.HTTP.PublicOrigin)
 	if err := t.Hostname.Refresh(ctx, store); err != nil {

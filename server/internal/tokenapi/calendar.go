@@ -1,7 +1,7 @@
 package tokenapi
 
 // Calendar (`calendar:read`, `calendar:write`) as the token's creator uses it in the web app, through the same store,
-// so the same calendars and events are visible. Tasks are left to their own scope. Service-account tokens
+// so the same calendars and events are visible. Tasks and bookings are left to their own scopes. Service-account tokens
 // get no calendar.
 
 import (

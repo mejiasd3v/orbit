@@ -50,6 +50,11 @@ export const mailKeys = {
   contacts: (workspaceId: string, query: string) => ['mail', workspaceId, 'contacts', query] as const,
   signatures: (workspaceId: string) => ['mail', workspaceId, 'signatures'] as const,
   snippets: (workspaceId: string) => ['mail', workspaceId, 'snippets'] as const,
+  /** The user's own booking pages. */
+  bookingPages: (workspaceId: string) => ['mail', workspaceId, 'booking-pages'] as const,
+  /** Prefix of both booking lists. */
+  bookingsAll: (workspaceId: string) => ['mail', workspaceId, 'bookings'] as const,
+  bookings: (workspaceId: string, past: boolean) => ['mail', workspaceId, 'bookings', past] as const,
   settingsMe: (workspaceId: string) => ['mail', workspaceId, 'settings-me'] as const,
   vacation: (workspaceId: string, mailboxId: string) => ['mail', workspaceId, 'vacation', mailboxId] as const,
   suppressions: (workspaceId: string) => ['mail', workspaceId, 'suppressions'] as const,

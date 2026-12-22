@@ -1,5 +1,5 @@
 // Package calendar is the workspace calendar: personal and shared calendars, events with people, repeats and
-// reminders.
+// reminders, and the times other features need to know about.
 //
 // Who sees an event: everybody (guests of the workspace excluded) when its calendar is shared, the owner of a personal
 // calendar, and the people of the event. Who changes it: every member in a shared calendar, only the owner in a

@@ -69,4 +69,5 @@ test('calendar notices open the day and the event', () => {
   expect(pushRoute('/calendar')).toBe('/calendar')
   expect(pushRoute('/calendar?event=e1&date=2027-01-05&workspace=w1')).toBe('/calendar?event=e1&date=2027-01-05')
   expect([pushWorkspace('/calendar?event=e1&date=2027-01-05&workspace=w1'), pushWorkspace('/activity')]).toEqual(['w1', null])
+  expect(pushRoute('/mail/bookings')).toBe('/mail/bookings')
 })

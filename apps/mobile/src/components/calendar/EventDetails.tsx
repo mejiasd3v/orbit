@@ -68,7 +68,7 @@ export function EventDetails({ event, opening, onEdit, onClose }: { event: Calen
       ) : null}
       <Text className="text-[12px] leading-[17px] text-muted-foreground">
         {/* one of the people sees an event of a calendar that is not theirs */}
-        {`${calendar?.name ?? 'Another member’s calendar'}${reminder}`}
+        {`${calendar?.name ?? 'Another member’s calendar'}${reminder}${event.busy ? '' : ' · Shows as free'}`}
       </Text>
       {mine ? (
         <View className="flex-row items-center gap-2">

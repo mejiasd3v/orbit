@@ -72,13 +72,15 @@ type VacationChange struct {
 }
 
 // autoReply is AutoReply (pub(super)): what a vacation outbound is built from at release (mail_outbound.auto_reply).
+// A booking's mail (booking.go) is one too: without a parent and a thread for a confirmation, and with Booking.
 type autoReply struct {
-	ParentMessageID string `json:"parent_message_id"`
-	ThreadID        string `json:"thread_id"`
-	FromAddressID   string `json:"from_address_id"`
-	To              string `json:"to"`
-	Subject         string `json:"subject"`
-	BodyHTML        string `json:"body_html"`
+	ParentMessageID string       `json:"parent_message_id"`
+	ThreadID        string       `json:"thread_id"`
+	FromAddressID   string       `json:"from_address_id"`
+	To              string       `json:"to"`
+	Subject         string       `json:"subject"`
+	BodyHTML        string       `json:"body_html"`
+	Booking         *bookingMail `json:"booking,omitempty"`
 }
 
 // momentPattern is the ISO 8601 text jiff reads: a date, an optional time (seconds and fraction optional), an
@@ -668,15 +670,22 @@ func (s *Store) MaybeVacationReply(ctx context.Context, mailboxID, threadID, mes
 		mailboxID, nowMs-ReplyIntervalMs); err != nil {
 		return false, err
 	}
-	outboundID := id.New()
-	if _, err := tx.ExecContext(ctx, "INSERT INTO mail_outbound (id, workspace_id, membership_id, mailbox_id, "+
-		"draft_id, route_id, status, release_at, scheduled, hold_reason, auto_reply, automatic, created_at, "+
-		"updated_at) VALUES ($1, $2, $3, $4, NULL, $5, 'held', $6, 0, NULL, $7, 1, $6, $6)",
-		outboundID, workspaceID, membershipID, mailboxID, route, nowMs, string(auto)); err != nil {
-		return false, err
-	}
-	if err := enqueue(ctx, tx, sendJob(outboundID, workspaceID, now)); err != nil {
+	if _, err := queueAutomatic(ctx, tx, workspaceID, membershipID, mailboxID, route, string(auto), true, now); err != nil {
 		return false, err
 	}
 	return true, tx.Commit()
+}
+
+// queueAutomatic holds a message without a draft, built from auto (an autoReply as JSON), and queues its release now.
+// The bounces and complaints of a reply count for nothing; those of other mail (a booking's) do.
+func queueAutomatic(ctx context.Context, tx *sql.Tx, workspaceID, membershipID, mailboxID id.ID, route *id.ID,
+	auto string, reply bool, now timestamp.Millis) (id.ID, error) {
+	outboundID := id.New()
+	if _, err := tx.ExecContext(ctx, "INSERT INTO mail_outbound (id, workspace_id, membership_id, mailbox_id, "+
+		"draft_id, route_id, status, release_at, scheduled, hold_reason, auto_reply, automatic, created_at, "+
+		"updated_at) VALUES ($1, $2, $3, $4, NULL, $5, 'held', $6, 0, NULL, $7, $8, $6, $6)",
+		outboundID, workspaceID, membershipID, mailboxID, route, now, auto, boolInt(reply)); err != nil {
+		return id.ID{}, err
+	}
+	return outboundID, enqueue(ctx, tx, sendJob(outboundID, workspaceID, now))
 }

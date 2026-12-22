@@ -53,7 +53,9 @@ type Event struct {
 	StartsAt timestamp.Millis `json:"starts_at"`
 	EndsAt   timestamp.Millis `json:"ends_at"`
 	Timezone string           `json:"timezone"`
-	Repeat   *Repeat          `json:"repeat"`
+	// The time is taken: booking pages do not offer it.
+	Busy   bool    `json:"busy"`
+	Repeat *Repeat `json:"repeat"`
 	// The day (YYYY-MM-DD) that names this occurrence of an event that repeats; null for the event itself.
 	Occurrence *string `json:"occurrence"`
 	// Minutes before the start; negative: after midnight of an all-day event; null: no reminder.
@@ -94,7 +96,8 @@ type Range struct {
 	// The occurrences that touch the range, by start.
 	Events []Event `json:"events"`
 	// The tasks with a deadline in it, of the projects the caller sees; at most 1,000.
-	Tasks []Task `json:"tasks"`
+	Tasks    []Task    `json:"tasks"`
+	Bookings []Booking `json:"bookings"`
 }
 
 // Input is the fields of an event to set; nil (or an unset Patch) keeps the value, or the default of a new event.
@@ -108,7 +111,9 @@ type Input struct {
 	StartsAt    *timestamp.Millis
 	EndsAt      *timestamp.Millis
 	// Default: the member's own zone, else UTC.
-	Timezone        *string
+	Timezone *string
+	// Default: true, or false for an all-day event.
+	Busy            *bool
 	Repeat          httpx.Patch[Repeat]
 	ReminderMinutes httpx.Patch[int64]
 	// The members the event is for. The answers of those who stay are kept.
@@ -116,7 +121,7 @@ type Input struct {
 }
 
 const eventColumns = "e.id, e.calendar_id, e.title, e.description, e.location, e.all_day, e.starts_at, e.ends_at, " +
-	"e.timezone, e.repeat_every, e.repeat_interval, e.repeat_days, e.repeat_until, e.reminder_minutes, " +
+	"e.timezone, e.busy, e.repeat_every, e.repeat_interval, e.repeat_days, e.repeat_until, e.reminder_minutes, " +
 	"e.version, e.created_by, e.created_at, e.updated_at, c.owner_user_id"
 
 // VisibleSQL is the condition that user (an SQL expression) sees event e of calendar c.
@@ -135,20 +140,20 @@ var NoticeVisibleSQL = "(notifications.event_id IS NULL OR EXISTS (SELECT 1 FROM
 
 func scanEvent(row interface{ Scan(...any) error }, viewer id.ID) (Event, error) {
 	e := Event{People: []Person{}, skips: map[string]bool{}}
-	var allDay int64
+	var allDay, busy int64
 	var every, until *string
 	var interval int64
 	var days string
 	var owner *id.ID
 	if err := row.Scan(&e.ID, &e.CalendarID, &e.Title, &e.Description, &e.Location, &allDay, &e.StartsAt, &e.EndsAt,
-		&e.Timezone, &every, &interval, &days, &until, &e.ReminderMinutes, &e.Version, &e.CreatedBy, &e.CreatedAt,
+		&e.Timezone, &busy, &every, &interval, &days, &until, &e.ReminderMinutes, &e.Version, &e.CreatedBy, &e.CreatedAt,
 		&e.UpdatedAt, &owner); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return e, ErrNotFound
 		}
 		return e, err
 	}
-	e.AllDay = allDay != 0
+	e.AllDay, e.Busy = allDay != 0, busy != 0
 	e.CanEdit = owner == nil || *owner == viewer
 	if every != nil {
 		e.Repeat = &Repeat{Every: *every, Interval: interval, Days: []int{}, Until: until}
@@ -287,7 +292,7 @@ func (s *Store) Events(ctx context.Context, workspaceID, actorID id.ID, from, to
 	return occurrences(events, from, to), nil
 }
 
-// Range is everything the calendar shows in [from, to): events and tasks with a deadline.
+// Range is everything the calendar shows in [from, to): events, tasks with a deadline and the caller's bookings.
 func (s *Store) Range(ctx context.Context, workspaceID, actorID id.ID, from, to timestamp.Millis) (Range, error) {
 	events, err := s.Events(ctx, workspaceID, actorID, from, to)
 	if err != nil {
@@ -298,7 +303,11 @@ func (s *Store) Range(ctx context.Context, workspaceID, actorID id.ID, from, to 
 		return Range{}, accessError(err)
 	}
 	tasks, err := dueTasks(ctx, s.db.Pool(), workspaceID, actor, from, to)
-	return Range{Events: events, Tasks: tasks}, err
+	if err != nil {
+		return Range{}, err
+	}
+	bookings, err := bookingsIn(ctx, s.db.Pool(), workspaceID, actorID, from, to)
+	return Range{Events: events, Tasks: tasks, Bookings: bookings}, err
 }
 
 func dueTasks(ctx context.Context, q db.Querier, workspaceID id.ID, actor *policy.Actor, from, to timestamp.Millis) (
@@ -387,6 +396,9 @@ func (e *Event) apply(input Input) error {
 	if input.AllDay != nil {
 		e.AllDay = *input.AllDay
 	}
+	if input.Busy != nil {
+		e.Busy = *input.Busy
+	}
 	if input.StartsAt != nil {
 		// A weekly event that moves to another weekday leaves the old one, unless the input says how it repeats.
 		if e.Repeat != nil && !input.Repeat.Set {
@@ -448,16 +460,16 @@ func save(ctx context.Context, tx *sql.Tx, workspaceID, actorID id.ID, e *Event,
 	}
 	flag := map[bool]int64{true: 1}
 	args := []any{e.CalendarID, e.Title, e.Description, e.Location, flag[e.AllDay], e.StartsAt, e.EndsAt, e.Timezone,
-		every, interval, string(daysText), until, times.lastEnd(), e.ReminderMinutes, remindAt, now, e.ID}
+		flag[e.Busy], every, interval, string(daysText), until, times.lastEnd(), e.ReminderMinutes, remindAt, now, e.ID}
 	query := "UPDATE calendar_events SET calendar_id = $1, title = $2, description = $3, location = $4, all_day = $5, " +
-		"starts_at = $6, ends_at = $7, timezone = $8, repeat_every = $9, repeat_interval = $10, " +
-		"repeat_days = $11, repeat_until = $12, last_ends_at = $13, reminder_minutes = $14, remind_at = $15, " +
-		"updated_at = $16, version = version + 1 WHERE id = $17"
+		"starts_at = $6, ends_at = $7, timezone = $8, busy = $9, repeat_every = $10, repeat_interval = $11, " +
+		"repeat_days = $12, repeat_until = $13, last_ends_at = $14, reminder_minutes = $15, remind_at = $16, " +
+		"updated_at = $17, version = version + 1 WHERE id = $18"
 	if isNew {
 		query = "INSERT INTO calendar_events (calendar_id, title, description, location, all_day, starts_at, ends_at, " +
-			"timezone, repeat_every, repeat_interval, repeat_days, repeat_until, last_ends_at, reminder_minutes, " +
+			"timezone, busy, repeat_every, repeat_interval, repeat_days, repeat_until, last_ends_at, reminder_minutes, " +
 			"remind_at, updated_at, id, workspace_id, created_by, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, " +
-			"$10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $16)"
+			"$10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $17)"
 		args = append(args, workspaceID, actorID)
 	}
 	if _, err := tx.ExecContext(ctx, query, args...); err != nil {
@@ -553,7 +565,8 @@ func (s *Store) CreateEvent(ctx context.Context, workspaceID, actorID id.ID, inp
 		if err := tx.QueryRowContext(ctx, "SELECT timezone FROM users WHERE id = $1", actorID).Scan(&zone); err != nil {
 			return Event{}, err
 		}
-		created := Event{ID: id.New(), CalendarID: *input.CalendarID, Timezone: "UTC"}
+		created := Event{ID: id.New(), CalendarID: *input.CalendarID, Timezone: "UTC",
+			Busy: input.AllDay == nil || !*input.AllDay}
 		if _, ok := loadZone(zone.String); ok {
 			created.Timezone = zone.String
 		}

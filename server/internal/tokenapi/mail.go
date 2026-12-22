@@ -932,6 +932,88 @@ func (a *Authorized) PutMailVacation(ctx context.Context, mailboxID id.ID, chang
 	return mailVacationView(vacation), nil
 }
 
+// BookingPages are the creator's own booking pages, by title.
+func (a *Authorized) BookingPages(ctx context.Context) ([]mailstore.BookingPage, error) {
+	store, membership, err := a.mailMember(ctx, apitokens.MailRead)
+	if err != nil {
+		return nil, err
+	}
+	pages, err := store.ListBookingPages(ctx, membership)
+	return pages, mailErr(err)
+}
+
+// CreateBookingPage makes a booking page of the creator.
+func (a *Authorized) CreateBookingPage(ctx context.Context, change mailstore.BookingPageChange) (
+	*mailstore.BookingPage, error) {
+	store, membership, err := a.mailMember(ctx, apitokens.MailWrite)
+	if err != nil {
+		return nil, err
+	}
+	page, err := store.CreateBookingPage(ctx, membership, a.principal.WorkspaceID, change, timestamp.Now())
+	return page, mailErr(err)
+}
+
+// UpdateBookingPage changes a booking page of the creator.
+func (a *Authorized) UpdateBookingPage(ctx context.Context, pageID id.ID, change mailstore.BookingPageChange) (
+	*mailstore.BookingPage, error) {
+	store, membership, err := a.mailMember(ctx, apitokens.MailWrite)
+	if err != nil {
+		return nil, err
+	}
+	page, err := store.UpdateBookingPage(ctx, membership, a.principal.WorkspaceID, pageID, change, timestamp.Now())
+	return page, mailErr(err)
+}
+
+// DeleteBookingPage deletes a booking page of the creator; its bookings stay.
+func (a *Authorized) DeleteBookingPage(ctx context.Context, pageID id.ID) error {
+	store, membership, err := a.mailMember(ctx, apitokens.MailWrite)
+	if err != nil {
+		return err
+	}
+	return mailErr(store.DeleteBookingPage(ctx, membership, pageID))
+}
+
+// BookingSlots are the free times of a booking page of the creator, and the page.
+func (a *Authorized) BookingSlots(ctx context.Context, pageID id.ID) (*mailstore.BookingPage, []timestamp.Millis, error) {
+	store, membership, err := a.mailMember(ctx, apitokens.MailRead)
+	if err != nil {
+		return nil, nil, err
+	}
+	page, slots, err := store.BookingSlots(ctx, membership, pageID, timestamp.Now())
+	return page, slots, mailErr(err)
+}
+
+// Bookings are the creator's bookings to come, or with past the ones that are over or cancelled.
+func (a *Authorized) Bookings(ctx context.Context, past bool) ([]mailstore.Booking, error) {
+	store, membership, err := a.mailMember(ctx, apitokens.MailRead)
+	if err != nil {
+		return nil, err
+	}
+	bookings, err := store.ListBookings(ctx, membership, past, timestamp.Now())
+	return bookings, mailErr(err)
+}
+
+// CreateBooking books a time of a page of the creator for a guest, who gets the invitation by mail.
+func (a *Authorized) CreateBooking(ctx context.Context, pageID id.ID, input mailstore.NewBooking) (
+	*mailstore.Booking, error) {
+	store, membership, err := a.mailMember(ctx, apitokens.MailWrite)
+	if err != nil {
+		return nil, err
+	}
+	booking, err := store.CreateBooking(ctx, membership, pageID, input, timestamp.Now())
+	return booking, mailErr(err)
+}
+
+// CancelBooking cancels a booking of the creator and mails the guest.
+func (a *Authorized) CancelBooking(ctx context.Context, bookingID id.ID, reason string) (*mailstore.Booking, error) {
+	store, membership, err := a.mailMember(ctx, apitokens.MailWrite)
+	if err != nil {
+		return nil, err
+	}
+	booking, err := store.CancelBooking(ctx, membership, a.principal.WorkspaceID, bookingID, reason, timestamp.Now())
+	return booking, mailErr(err)
+}
+
 // MailRefusal is mail_refusal: what a mail refusal tells the client, its HTTP status, a stable code and a
 // sentence, the same as the web app's mail routes.
 func MailRefusal(e *mailstore.Error) (int, string, string) {

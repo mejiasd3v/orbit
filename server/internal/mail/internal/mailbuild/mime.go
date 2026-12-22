@@ -35,6 +35,13 @@ func NewText(contentType, text string) MimePart {
 	return MimePart{headers: []Field{{"Content-Type", ct}}, kind: bodyText, body: []byte(text)}
 }
 
+// NewCalendar is an iCalendar part that a mail client reads as an invitation: method is that of the object.
+func NewCalendar(method, filename, text string) MimePart {
+	ct := ContentType{Type: "text/calendar", Attributes: [][2]string{{"charset", "utf-8"}, {"method", method},
+		{"name", filename}}}
+	return MimePart{headers: []Field{{"Content-Type", ct}}, kind: bodyText, body: []byte(text)}
+}
+
 // NewBinary is a part with raw bytes; contentType is written as given.
 func NewBinary(contentType string, body []byte) MimePart {
 	return MimePart{headers: []Field{{"Content-Type", ContentType{Type: contentType}}}, kind: bodyBinary, body: body}

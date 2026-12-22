@@ -75,7 +75,7 @@ func signaturesCleanBody(body string, max int, field string) (string, error) {
 
 // checkSendable is ErrNotFound unless the membership can send as the address (a member of its mailbox; for a
 // personal mailbox, its owner).
-func checkSendable(ctx context.Context, tx *sql.Tx, workspaceID, membershipID, addressID id.ID) error {
+func checkSendable(ctx context.Context, tx db.Querier, workspaceID, membershipID, addressID id.ID) error {
 	found, err := draftsOptionalID(ctx, tx, "SELECT a.id FROM mail_addresses a "+
 		"JOIN mailboxes mb ON mb.id = a.mailbox_id "+
 		"JOIN mailbox_members mm ON mm.mailbox_id = mb.id "+

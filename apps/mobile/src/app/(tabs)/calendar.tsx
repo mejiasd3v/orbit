@@ -23,7 +23,7 @@ interface Focus {
 }
 
 /**
- * The web's calendar at phone size: the days of a month with their events and due tasks. `event` and `date`
+ * The web's calendar at phone size: the days of a month with their events, bookings and due tasks. `event` and `date`
  * open one event on its day (a notice, a link).
  */
 export default function CalendarScreen() {
@@ -110,7 +110,7 @@ export default function CalendarScreen() {
         range.isError ? <ErrorView error={range.error} onRetry={() => void range.refetch()} /> : <LoadingView />
       ) : empty ? (
         <ScrollView contentContainerClassName="grow" refreshControl={refresh}>
-          <EmptyState icon="calendar" title={`Nothing in ${monthTitle(month)}`} description="Events and tasks with a due date appear here." action={<Button label="New event" variant="outline" onPress={() => setForm({})} />} />
+          <EmptyState icon="calendar" title={`Nothing in ${monthTitle(month)}`} description="Events, bookings and tasks with a due date appear here." action={<Button label="New event" variant="outline" onPress={() => setForm({})} />} />
         </ScrollView>
       ) : (
         <Agenda key={month} days={days} today={today} focus={focus} refresh={refresh} render={(item, day) => <AgendaRow key={item.key} item={item} calendar={item.kind === 'event' ? calendarById.get(item.event.calendar_id) : undefined} me={user.id} timeZone={timeZone} onOpen={() => item.kind === 'event' && openEvent(item.event.id, day, item.event.occurrence)} />} />
@@ -183,7 +183,9 @@ function AgendaRow({ item, calendar, me, timeZone, onOpen }: { item: AgendaItem;
           off: item.event.people.some((person) => person.user_id === me && person.response === 'declined'),
           open: onOpen,
         }
-      : { title: item.task.title, detail: `Task · ${item.task.project_key}-${item.task.number}`, color: item.task.status_color, off: isTaskDone(item.task), open: () => router.push(`/tasks/${item.task.id}`) }
+      : item.kind === 'booking'
+        ? { title: item.booking.title, detail: `Booking · ${item.booking.guest_name}`, color: colors.primary, off: false, open: () => router.push(item.booking.thread_id ? `/mail/${item.booking.thread_id}` : '/mail/bookings') }
+        : { title: item.task.title, detail: `Task · ${item.task.project_key}-${item.task.number}`, color: item.task.status_color, off: isTaskDone(item.task), open: () => router.push(`/tasks/${item.task.id}`) }
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={`${view.title}, ${times.join(' ')}, ${view.detail}`} onPress={view.open} className="min-h-12 flex-row items-center gap-3 border-b border-border px-3 py-2 active:bg-muted">
       <View className="w-[64px]">

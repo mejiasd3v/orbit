@@ -59,6 +59,7 @@ type createEventBody struct {
 	StartsAt        timestamp.Millis    `json:"starts_at"`
 	EndsAt          timestamp.Millis    `json:"ends_at"`
 	Timezone        *string             `json:"timezone"`
+	Busy            *bool               `json:"busy"`
 	Repeat          httpx.Patch[Repeat] `json:"repeat"`
 	ReminderMinutes httpx.Patch[int64]  `json:"reminder_minutes"`
 	PeopleIDs       *[]id.ID            `json:"people_ids"`
@@ -76,6 +77,7 @@ type updateEventBody struct {
 	StartsAt        *timestamp.Millis   `json:"starts_at"`
 	EndsAt          *timestamp.Millis   `json:"ends_at"`
 	Timezone        *string             `json:"timezone"`
+	Busy            *bool               `json:"busy"`
 	Repeat          httpx.Patch[Repeat] `json:"repeat"`
 	ReminderMinutes httpx.Patch[int64]  `json:"reminder_minutes"`
 	PeopleIDs       *[]id.ID            `json:"people_ids"`
@@ -200,7 +202,7 @@ func (h *routes) createEvent(c *httpx.Ctx) error {
 	}
 	created, err := h.store.CreateEvent(c.Context(), workspaceID, actorID, Input{CalendarID: body.CalendarID, Title: &body.Title,
 		Description: body.Description, Location: body.Location, AllDay: body.AllDay, StartsAt: &body.StartsAt,
-		EndsAt: &body.EndsAt, Timezone: body.Timezone, Repeat: body.Repeat,
+		EndsAt: &body.EndsAt, Timezone: body.Timezone, Busy: body.Busy, Repeat: body.Repeat,
 		ReminderMinutes: body.ReminderMinutes, PeopleIDs: body.PeopleIDs}, c.RequestID(), timestamp.Now())
 	if err != nil {
 		return problem(err)
@@ -231,7 +233,7 @@ func (h *routes) updateEvent(c *httpx.Ctx) error {
 	}
 	updated, err := h.store.UpdateEvent(c.Context(), workspaceID, actorID, eventID, body.Occurrence, body.ExpectedVersion,
 		Input{CalendarID: body.CalendarID, Title: body.Title, Description: body.Description, Location: body.Location,
-			AllDay: body.AllDay, StartsAt: body.StartsAt, EndsAt: body.EndsAt, Timezone: body.Timezone,
+			AllDay: body.AllDay, StartsAt: body.StartsAt, EndsAt: body.EndsAt, Timezone: body.Timezone, Busy: body.Busy,
 			Repeat: body.Repeat, ReminderMinutes: body.ReminderMinutes, PeopleIDs: body.PeopleIDs}, c.RequestID(), timestamp.Now())
 	if err != nil {
 		return problem(err)

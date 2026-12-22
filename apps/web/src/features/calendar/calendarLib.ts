@@ -1,6 +1,6 @@
 // The calendar's pure parts: which day and lane each item goes to, and how a repeat and a reminder read.
 import { addDays, localDay, offsetMs } from '@orbit/database/dates'
-import type { CalendarEvent, CalendarRange, CalendarRepeat, CalendarTask } from '@orbit/api/generated/types.gen'
+import type { CalendarBooking, CalendarEvent, CalendarRange, CalendarRepeat, CalendarTask } from '@orbit/api/generated/types.gen'
 
 export const DAY_MINUTES = 1440
 const MINUTE = 60_000
@@ -30,8 +30,9 @@ interface ItemBase {
   time: { start: number; end: number } | null
 }
 export type CalendarItem = ItemBase &
-  ({ kind: 'event'; event: CalendarEvent } | { kind: 'task'; task: CalendarTask })
+  ({ kind: 'event'; event: CalendarEvent } | { kind: 'task'; task: CalendarTask } | { kind: 'booking'; booking: CalendarBooking })
 
+const BOOKING_COLOR = '#14b8a6'
 const dayText = (ms: number) => new Date(ms).toISOString().slice(0, 10)
 
 /** The last day an end that is not included touches. */
@@ -55,6 +56,11 @@ export function calendarItems(range: CalendarRange, colors: ReadonlyMap<string, 
       endDay: event.all_day ? dayText(end - 1) : lastDay(end, timeZone),
       time: event.all_day ? null : { start, end },
     })
+  }
+  for (const booking of range.bookings) {
+    const start = Date.parse(booking.starts_at)
+    const end = Date.parse(booking.ends_at)
+    items.push({ kind: 'booking', booking, key: booking.id, title: `${booking.title}, ${booking.guest_name}`, color: BOOKING_COLOR, startDay: localDay(start, timeZone), endDay: lastDay(end, timeZone), time: { start, end } })
   }
   if (filter.tasks !== 'none') {
     const person = filter.tasks === 'me' ? me : filter.tasks

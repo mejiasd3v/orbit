@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test'
 
 import type { MailThreadSummary } from '@orbit/api/generated/types.gen'
 
-import { mailKeys } from './keys'
+import { keys, mailKeys } from './keys'
 import { changedThread, filterOfKey, groupThreads, listFilter, mailEventKeys, markTerms, mailRoute, parseTab, patchRows, searchTerms, shownTabs, splitTextQuote, threadActions, threadSenders, sentRecipients } from './mail'
 
 const thread = (fields: Partial<MailThreadSummary> = {}): MailThreadSummary => ({
@@ -74,8 +74,8 @@ test('rows get date groups, a search none', () => {
 })
 
 test('a live mail event marks the lists, counts, send views and its thread stale', () => {
-  expect(mailEventKeys({ type: 'thread.updated', mailbox_id: 'm', thread_id: 't9' }, 'w')).toEqual([mailKeys.lists('w'), mailKeys.counts('w'), mailKeys.outboundAll('w'), mailKeys.drafts('w'), mailKeys.thread('w', 't9')])
-  expect(mailEventKeys({ type: 'outbound.updated', mailbox_id: 'm', outbound_id: 'o' }, 'w')).toHaveLength(4)
+  expect(mailEventKeys({ type: 'thread.updated', mailbox_id: 'm', thread_id: 't9' }, 'w')).toEqual([mailKeys.lists('w'), mailKeys.counts('w'), mailKeys.outboundAll('w'), mailKeys.drafts('w'), mailKeys.bookingsAll('w'), keys.calendarRanges('w'), mailKeys.thread('w', 't9')])
+  expect(mailEventKeys({ type: 'outbound.updated', mailbox_id: 'm', outbound_id: 'o' }, 'w')).toHaveLength(6)
   expect(mailEventKeys({ type: 'thread.updated', mailbox_id: 'm' }, 'w')).toEqual([])
   expect(mailEventKeys('garbage', 'w')).toEqual([])
 })
@@ -86,6 +86,7 @@ test('web mail paths open the thread or the tab', () => {
   expect(mailRoute(['m1', 'spam', 't', 'th 1'])).toBe('/mail/th%201')
   expect(mailRoute(['m1', 'sent'])).toBe('/mail?tab=sent')
   expect(mailRoute(['label', 'l1'])).toBe('/mail')
+  expect(mailRoute(['bookings'])).toBe('/mail/bookings')
 })
 
 test('a label or mailbox list keeps only its threads, as on the web', () => {

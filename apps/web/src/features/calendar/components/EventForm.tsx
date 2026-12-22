@@ -73,6 +73,7 @@ export function EventForm({ start, event, onlyThis = false, timeZone, onClose }:
   const [location, setLocation] = useState(event?.location ?? '')
   const [description, setDescription] = useState(event?.description ?? '')
   const [people, setPeople] = useState<string[]>(event?.people.map((person) => person.user_id) ?? [])
+  const [busy, setBusy] = useState(event ? event.busy : start.time !== undefined)
 
   const starts = allDay ? `${startDay}T00:00:00.000Z` : instantOf(startDay || start.day, startTime || '00:00', zone)
   const ends = allDay ? `${endDay ? addDays(endDay, 1) : startDay}T00:00:00.000Z` : instantOf(endDay || start.day, endTime || '00:00', zone)
@@ -91,7 +92,8 @@ export function EventForm({ start, event, onlyThis = false, timeZone, onClose }:
   }
   function toggleAllDay(next: boolean) {
     setAllDay(next)
-    // a reminder of one makes no sense for the other
+    // the usual meaning of each; both can be changed below
+    setBusy(!next)
     setReminder(next ? null : 10)
   }
   function repeat(): CalendarRepeat | null {
@@ -110,7 +112,7 @@ export function EventForm({ start, event, onlyThis = false, timeZone, onClose }:
       title: title.trim(), calendar_id: calendarId || null, all_day: allDay, starts_at: starts, ends_at: ends,
       // the reminders of an all-day event follow its own zone, whoever changes it
       timezone: allDay && event?.all_day ? event.timezone : zone, repeat: repeat(),
-      reminder_minutes: reminder, location, description, people_ids: people,
+      reminder_minutes: reminder, location, description, people_ids: people, busy,
     }
     save.mutate({ event, onlyThis, body }, { onSuccess: () => { toast(event ? 'Event saved' : 'Event created'); onClose() } })
   }
@@ -192,6 +194,7 @@ export function EventForm({ start, event, onlyThis = false, timeZone, onClose }:
           <FieldLabel htmlFor={`${id}-description`}>Description</FieldLabel>
           <Textarea id={`${id}-description`} rows={3} maxLength={10000} value={description} onChange={(change) => setDescription(change.target.value)} />
         </Field>
+        <label className="flex items-center gap-2 text-sm"><Switch checked={busy} onCheckedChange={setBusy} />Busy <InfoTip text="Your booking pages offer no time during a busy event." /></label>
         {problem ? <p role="alert" className="m-0 text-sm text-destructive">{problem}</p> : null}
         {save.error ? <p role="alert" className="m-0 text-sm text-destructive">{problemText(save.error, 'The event was not saved.')}</p> : null}
         <DialogFooter>

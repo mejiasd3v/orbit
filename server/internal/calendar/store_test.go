@@ -267,7 +267,7 @@ func TestRangeHasTheTasksTheReaderSees(t *testing.T) {
 			found.Tasks[0].ProjectKey != "DUE" || len(found.Tasks[0].AssigneeIDs) != 1 || found.Tasks[0].AssigneeIDs[0] != f.ann {
 			f.t.Errorf("tasks %+v", found.Tasks)
 		}
-		if found.Events == nil {
+		if found.Bookings == nil || found.Events == nil {
 			f.t.Error("an empty list is null")
 		}
 	})

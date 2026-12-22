@@ -207,6 +207,9 @@ export function ThreadList({
             {entry.label}
           </Button>
         ))}
+        <Button type="button" variant="ghost" size="sm" className="shrink-0 text-[0.8125rem] text-muted-foreground" onClick={() => navigate('/mail/bookings')}>
+          Bookings
+        </Button>
       </div>
       {notice}
       {status === 'pending' ? (

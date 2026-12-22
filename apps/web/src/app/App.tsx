@@ -63,7 +63,9 @@ import { FailedMailPage } from '@/features/settings/pages/mail/FailedMailPage'
 import { MailSendingPage } from '@/features/settings/pages/mail/MailSendingPage'
 import { MailSuppressionsPage } from '@/features/settings/pages/mail/MailSuppressionsPage'
 import { MyMailPage } from '@/features/settings/pages/mail/MyMailPage'
+import { GuestBookingPage } from '@/features/mail/pages/GuestBookingPage'
 import { MailPage } from '@/features/mail/pages/MailPage'
+import { PublicBookingPage } from '@/features/mail/pages/PublicBookingPage'
 import { WebhooksPage } from '@/features/settings/pages/WebhooksPage'
 import { CustomPagesPage } from '@/features/settings/pages/CustomPagesPage'
 import { CustomPageView } from '@/features/pages/CustomPageView'
@@ -125,6 +127,9 @@ export default function App() {
         <Route path="login/app" element={<AppSignInPage />} />
         <Route path="accept-invitation" element={<AcceptInvitationPage />} />
         <Route path="confirm-email" element={<ConfirmEmailPage />} />
+        {/* outside GuestGate: guests of a booking page have no account, and its host may look at it signed in */}
+        <Route path="book/:slug" element={<PublicBookingPage />} />
+        <Route path="booking/:token" element={<GuestBookingPage />} />
         <Route element={<AuthGate />}>
           <Route path="onboarding" element={<OnboardingPage />} />
           <Route element={<WorkspaceProvider><Outlet /></WorkspaceProvider>}>

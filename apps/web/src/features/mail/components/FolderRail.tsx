@@ -1,6 +1,6 @@
 import type { ComponentType, ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { DirectboxDefault, Edit2, Setting2, Star } from 'reicon-react'
+import { Calendar, DirectboxDefault, Edit2, Setting2, Star } from 'reicon-react'
 import type { MailCounts, MailLabel, MailMeMailbox } from '@orbit/api/generated/types.gen'
 import { InAppSidebar } from '@/app/shell/InAppSidebar'
 import { useInAppSidebar } from '@/app/shell/sidebarSlot'
@@ -15,7 +15,8 @@ import { FOLDERS, mailViewPath, railFolders, type MailView } from '@/features/ma
 import { Shortcut } from '@/shortcuts/Shortcut'
 
 interface FolderRailProps {
-  view: MailView
+  /** `null`: the Bookings page, which shows no folder. */
+  view: MailView | null
   mailboxes: MailMeMailbox[]
   labels: MailLabel[]
   counts: MailCounts | undefined
@@ -94,7 +95,7 @@ export function FolderRail({ view, mailboxes, labels, counts, showOutbox, onComp
   const navigate = useNavigate()
   const unread = (mailboxId: string | undefined, folder: 'inbox' | 'spam') =>
     (counts?.mailboxes ?? []).filter((mailbox) => !mailboxId || mailbox.mailbox_id === mailboxId).reduce((sum, mailbox) => sum + mailbox[folder], 0)
-  const scope = view.kind === 'folder' ? view.mailboxId : undefined
+  const scope = view?.kind === 'folder' ? view.mailboxId : undefined
   const go = (next: MailView) => navigate(mailViewPath(next))
   // in the app sidebar its Back row says "Mail", so the list has no header of its own
   const inAppSidebar = useInAppSidebar()
@@ -114,20 +115,21 @@ export function FolderRail({ view, mailboxes, labels, counts, showOutbox, onComp
           icon={FOLDERS[0].icon}
           label="Inbox"
           unread={unread(undefined, 'inbox')}
-          active={view.kind === 'folder' && view.folder === 'inbox' && !view.mailboxId}
+          active={view?.kind === 'folder' && view.folder === 'inbox' && !view.mailboxId}
           onClick={() => go({ kind: 'folder', folder: 'inbox' })}
         />
-        <RailRow icon={Star} label="Starred" active={view.kind === 'starred'} onClick={() => go({ kind: 'starred' })} />
+        <RailRow icon={Star} label="Starred" active={view?.kind === 'starred'} onClick={() => go({ kind: 'starred' })} />
         {railFolders(showOutbox).map(({ folder, label, icon }) => (
           <RailRow
             key={folder}
             icon={icon}
             label={label}
             unread={folder === 'spam' ? unread(scope, 'spam') : 0}
-            active={view.kind === 'folder' && view.folder === folder}
+            active={view?.kind === 'folder' && view.folder === folder}
             onClick={() => go({ kind: 'folder', folder, mailboxId: scope })}
           />
         ))}
+        {mailboxes.length > 0 ? <RailRow icon={Calendar} label="Bookings" active={view === null} onClick={() => navigate('/mail/bookings')} /> : null}
         {mailboxes.length > 1 ? <RailSection>Mailboxes</RailSection> : null}
         {mailboxes.length > 1
           ? mailboxes.map((mailbox) => {
@@ -138,7 +140,7 @@ export function FolderRail({ view, mailboxes, labels, counts, showOutbox, onComp
                     icon={DirectboxDefault}
                     label={mailbox.name}
                     unread={unread(mailbox.id, 'inbox')}
-                    active={view.kind === 'folder' && view.folder === 'inbox' && view.mailboxId === mailbox.id}
+                    active={view?.kind === 'folder' && view.folder === 'inbox' && view.mailboxId === mailbox.id}
                     onClick={() => go({ kind: 'folder', folder: 'inbox', mailboxId: mailbox.id })}
                   />
                   {/* shown on hover (or keyboard focus), over the unread count */}
@@ -161,7 +163,7 @@ export function FolderRail({ view, mailboxes, labels, counts, showOutbox, onComp
           <RailRow
             key={label.id}
             label={label.name}
-            active={view.kind === 'label' && view.labelId === label.id}
+            active={view?.kind === 'label' && view.labelId === label.id}
             onClick={() => go({ kind: 'label', labelId: label.id })}
           >
             <span className="flex size-4 items-center justify-center">

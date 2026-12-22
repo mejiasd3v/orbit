@@ -79,6 +79,11 @@ export const mailKeys = {
   fromAddresses: (workspaceId: string, threadId?: string) => ['mail', workspaceId, 'from-addresses', threadId ?? null] as const,
   contacts: (workspaceId: string, query: string) => ['mail', workspaceId, 'contacts', query] as const,
   sendPolicy: (workspaceId: string) => ['mail', workspaceId, 'send-policy'] as const,
+  /** The user's own booking pages. */
+  bookingPages: (workspaceId: string) => ['mail', workspaceId, 'booking-pages'] as const,
+  /** Prefix of both booking lists. */
+  bookingsAll: (workspaceId: string) => ['mail', workspaceId, 'bookings'] as const,
+  bookings: (workspaceId: string, past: boolean) => ['mail', workspaceId, 'bookings', past ? 'past' : 'upcoming'] as const,
   /** Outside `all`: a resync must not fetch a new document for a message on screen. */
   view: (workspaceId: string, messageId: string, loadImages: boolean) => ['mail-view', workspaceId, messageId, loadImages ? 'images' : 'blocked'] as const,
 }

@@ -3,7 +3,7 @@
  * read, what the event form edits and what it sends. No React.
  */
 import { addDays, addMonths, localDay, offsetMs } from '@orbit/database/dates'
-import type { CalendarEvent, CalendarRange, CalendarRepeat, CalendarTask, CreateCalendarEventBody, UpdateCalendarEventBody } from '@orbit/api/generated/types.gen'
+import type { CalendarBooking, CalendarEvent, CalendarRange, CalendarRepeat, CalendarTask, CreateCalendarEventBody, UpdateCalendarEventBody } from '@orbit/api/generated/types.gen'
 
 const MINUTE = 60_000
 const DAY_MINUTES = 1440
@@ -98,6 +98,7 @@ type DayPart = 'whole' | 'first' | 'middle' | 'last'
 
 export type AgendaItem = { key: string; part: DayPart } & (
   | { kind: 'event'; event: CalendarEvent }
+  | { kind: 'booking'; booking: CalendarBooking }
   | { kind: 'task'; task: CalendarTask }
 )
 
@@ -109,8 +110,8 @@ export interface AgendaDay {
 /** On a day: what covers it first, then by start, then the tasks that are due. */
 function order(item: AgendaItem): number {
   if (item.kind === 'task') return Number.MAX_SAFE_INTEGER
-  if (item.part === 'middle' || item.part === 'last' || item.event.all_day) return 0
-  return Date.parse(item.event.starts_at)
+  if (item.part === 'middle' || item.part === 'last' || (item.kind === 'event' && item.event.all_day)) return 0
+  return Date.parse(item.kind === 'event' ? item.event.starts_at : item.booking.starts_at)
 }
 
 /**
@@ -135,6 +136,7 @@ export function agendaDays(range: CalendarRange, month: string, filter: Calendar
   for (const event of range.events) {
     if (!filter.hidden.includes(event.calendar_id)) place(eventDays(event, timeZone), (part) => ({ kind: 'event', key: `${event.id}:${event.occurrence ?? ''}`, part, event }))
   }
+  for (const booking of range.bookings) place(eventDays({ ...booking, all_day: false }, timeZone), (part) => ({ kind: 'booking', key: booking.id, part, booking }))
   if (filter.tasks !== 'none') {
     for (const task of [...range.tasks].sort((a, b) => Date.parse(a.due_at) - Date.parse(b.due_at))) {
       if (filter.tasks === 'mine' && !task.assignee_ids.includes(me)) continue
@@ -196,8 +198,8 @@ export function whenText(event: Times, timeZone: string, locale?: string): strin
 /** The time column of an agenda row: the start over the end, or how a longer item covers the day. */
 export function rowTimes(item: AgendaItem, timeZone: string, locale?: string): string[] {
   if (item.kind === 'task') return ['Due', timeText(item.task.due_at, timeZone, locale)]
-  const times = item.event
-  if (item.part === 'middle' || times.all_day) return ['All day']
+  const times = item.kind === 'event' ? item.event : item.booking
+  if (item.part === 'middle' || (item.kind === 'event' && item.event.all_day)) return ['All day']
   if (item.part === 'last') return ['Until', timeText(times.ends_at, timeZone, locale)]
   const start = timeText(times.starts_at, timeZone, locale)
   return item.part === 'first' ? [start] : [start, timeText(times.ends_at, timeZone, locale)]
@@ -271,13 +273,14 @@ export interface EventForm {
   location: string
   description: string
   people: string[]
+  busy: boolean
 }
 
 /** A new event on `day`, at the next full hour of the clock, one hour long. */
 export function newEventForm(day: string, calendarId: string, now: number, timeZone: string): EventForm {
   const hour = Math.min(Number(clockOf(now, timeZone).slice(0, 2)) + 1, 22)
   const clock = (value: number) => `${String(value).padStart(2, '0')}:00`
-  return { title: '', calendarId, allDay: false, startDay: day, startTime: clock(hour), endDay: day, endTime: clock(hour + 1), repeat: 'none', reminder: DEFAULT_REMINDER, location: '', description: '', people: [] }
+  return { title: '', calendarId, allDay: false, startDay: day, startTime: clock(hour), endDay: day, endTime: clock(hour + 1), repeat: 'none', reminder: DEFAULT_REMINDER, location: '', description: '', people: [], busy: true }
 }
 
 /** The zone the form edits the times of an event in: one that repeats keeps its hour in its own zone. */
@@ -300,6 +303,7 @@ export function eventForm(event: CalendarEvent, timeZone: string): EventForm {
     location: event.location,
     description: event.description,
     people: event.people.map((person) => person.user_id),
+    busy: event.busy,
   }
 }
 
@@ -310,8 +314,8 @@ export function moveStart(form: EventForm, startDay: string, startTime: string):
   return { ...form, startDay, startTime, endDay: end.slice(0, 10), endTime: end.slice(11, 16) }
 }
 
-/** All day on or off, without the reminder: one of one makes no sense for the other. */
-export const setAllDay = (form: EventForm, allDay: boolean): EventForm => ({ ...form, allDay, reminder: allDay ? null : DEFAULT_REMINDER })
+/** All day on or off, with the usual busy and reminder of each: a reminder of one makes no sense for the other. */
+export const setAllDay = (form: EventForm, allDay: boolean): EventForm => ({ ...form, allDay, busy: !allDay, reminder: allDay ? null : DEFAULT_REMINDER })
 
 /** Why the times cannot be saved; `null` when they can. */
 export function timesProblem(form: EventForm, timeZone: string): string | null {
@@ -334,6 +338,7 @@ export function createBody(form: EventForm, timeZone: string): CreateCalendarEve
     timezone: timeZone,
     location: form.location.trim(),
     description: form.description.trim(),
+    busy: form.busy,
     repeat: repeatOf(form.repeat),
     reminder_minutes: form.reminder,
     people_ids: form.people,
@@ -354,6 +359,7 @@ export function changeBody(saved: EventForm, form: EventForm, timeZone: string):
   if (changed('calendarId')) body.calendar_id = form.calendarId
   if (changed('location')) body.location = form.location.trim()
   if (changed('description')) body.description = form.description.trim()
+  if (changed('busy')) body.busy = form.busy
   if (changed('repeat') && form.repeat !== 'custom') body.repeat = repeatOf(form.repeat)
   if (changed('reminder')) body.reminder_minutes = form.reminder
   if (form.people.length !== saved.people.length || form.people.some((id) => !saved.people.includes(id))) body.people_ids = form.people

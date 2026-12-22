@@ -9,7 +9,7 @@ import { isVersionConflict } from '../../data/tasks'
 import { dayDate, dayValue } from '../../data/time'
 import { useCalendars, useCreateEvent, useTimeZone, useUpdateEvent } from '../../hooks/calendar'
 import { useMembers, usePeople } from '../../queries'
-import { Input } from '../../ui'
+import { Input, LabelTip } from '../../ui'
 import { FormSheet } from '../chat/Sheet'
 import { FieldLabel, Note, Select, Toggle } from '../settings/Shell'
 import { inputValue, wallClock } from '../settings/mail/VacationForm'
@@ -146,6 +146,10 @@ export function EventForm({ day, event, onlyThis = false, onClose }: { day: stri
       <FormRow label="People" value={names.length > 0 ? names.join(', ') : 'Add people'} icon="people" open={choosingPeople} onPress={() => setChoosingPeople(true)} />
       <Input label="Location" value={form.location} onChangeText={(location) => set({ location })} maxLength={500} autoComplete="off" placeholder="A place or a meeting link" />
       <Input label="Description" value={form.description} onChangeText={(description) => set({ description })} maxLength={10_000} multiline />
+      <View className="flex-row items-center justify-between">
+        <LabelTip label="Busy" text="Your booking pages offer no time during a busy event." />
+        <Toggle label="Busy" value={form.busy} onChange={(busy) => set({ busy })} />
+      </View>
       {error ? <Note error>{isVersionConflict(error) ? 'This event changed meanwhile. Save again to put your changes over the new version.' : mailProblem(error, 'The event was not saved.')}</Note> : null}
       <Sheet visible={choosingPeople} title="People" onClose={() => setChoosingPeople(false)}>
         <PeopleChoices people={people.filter((person) => invitable.has(person.id) || form.people.includes(person.id))} value={form.people} onChange={(ids) => set({ people: ids })} placeholder="Search people…" />

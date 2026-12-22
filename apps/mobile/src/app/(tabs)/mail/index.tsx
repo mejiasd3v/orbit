@@ -221,6 +221,10 @@ export default function MailScreen() {
             </Pressable>
           )
         })}
+        {/* a page of its own, after the folders */}
+        <Pressable accessibilityRole="button" onPress={() => router.push('/mail/bookings')} className="h-7 justify-center rounded-md px-2.5 active:bg-muted">
+          <Text className="text-[13px] text-muted-foreground">Bookings</Text>
+        </Pressable>
       </ScrollView>
       <Notices mailboxes={mailboxes} canManage={me.data?.can_manage ?? false} />
       {showsThreads ? (

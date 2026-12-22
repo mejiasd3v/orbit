@@ -1002,13 +1002,7 @@ func (s *Store) cancelOpenRecipients(ctx context.Context, outboundID id.ID, reas
 		return err
 	}
 	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, "UPDATE mail_outbound_recipients SET status = 'cancelled', last_response = $1, "+
-		"next_attempt_at = NULL, updated_at = $2 WHERE outbound_id = $3 "+
-		"AND (status = 'queued' OR (status = 'deferred' AND next_attempt_at IS NOT NULL))",
-		reason, now.Int64(), outboundID.String()); err != nil {
-		return err
-	}
-	if _, err := finishIfDone(ctx, tx, outboundID, now); err != nil {
+	if err := stopRecipients(ctx, tx, outboundID, reason, now); err != nil {
 		return err
 	}
 	if err := tx.Commit(); err != nil {
@@ -1016,6 +1010,18 @@ func (s *Store) cancelOpenRecipients(ctx context.Context, outboundID id.ID, reas
 	}
 	s.AnnounceOutbounds(ctx, []id.ID{outboundID})
 	return nil
+}
+
+// stopRecipients cancels the recipients of a released message that Orbit would still send to.
+func stopRecipients(ctx context.Context, tx *sql.Tx, outboundID id.ID, reason string, now timestamp.Millis) error {
+	if _, err := tx.ExecContext(ctx, "UPDATE mail_outbound_recipients SET status = 'cancelled', last_response = $1, "+
+		"next_attempt_at = NULL, updated_at = $2 WHERE outbound_id = $3 "+
+		"AND (status = 'queued' OR (status = 'deferred' AND next_attempt_at IS NOT NULL))",
+		reason, now.Int64(), outboundID.String()); err != nil {
+		return err
+	}
+	_, err := finishIfDone(ctx, tx, outboundID, now)
+	return err
 }
 
 // AnnounceOutbounds sends thread.updated to the readers of each message's thread (the delivery status changed);
@@ -1050,7 +1056,8 @@ func (s *Store) AnnounceOutbounds(ctx context.Context, outboundIDs []id.ID) {
 // yet are checked against the send limits (without the message's own rows) and hold it (`limit`) when over:
 // their released_at is set to now, so they keep their room against messages that come later (first come, first
 // served), and set again when they go; a recipient that a provider's event deferred (no next_attempt_at) is left
-// to the provider: never suppressed, claimed or cancelled here; then every queued recipient and every deferred
+// to the provider: never suppressed, claimed or cancelled here; the confirmation of a cancelled booking is stopped;
+// then every queued recipient and every deferred
 // one that is due becomes `sending` with attemptID, and is returned. The caller sends to them after this commit.
 func (s *Store) ClaimRecipients(ctx context.Context, outboundID, attemptID id.ID, now timestamp.Millis) (Claim, error) {
 	tx, err := s.database.ImmediateTransaction(ctx)
@@ -1069,6 +1076,14 @@ func (s *Store) ClaimRecipients(ctx context.Context, outboundID, attemptID id.ID
 	}
 	if err != nil {
 		return Claim{}, err
+	}
+	if stale, err := staleConfirmation(ctx, tx, outboundID); err != nil {
+		return Claim{}, err
+	} else if stale {
+		if err := stopRecipients(ctx, tx, outboundID, "The booking was cancelled.", now); err != nil {
+			return Claim{}, err
+		}
+		return Claim{Kind: ClaimNotReleased}, tx.Commit()
 	}
 	workspaceID, err := parseID(workspace)
 	if err != nil {

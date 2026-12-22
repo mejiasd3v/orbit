@@ -53,10 +53,12 @@ type Composed struct {
 	// InReplyTo is with angle brackets.
 	InReplyTo *string
 	// References are with angle brackets.
-	References   []string
-	HTML         string
-	Text         string
-	Files        []ComposedFile
+	References []string
+	HTML       string
+	Text       string
+	Files      []ComposedFile
+	// Calendar is an invitation or its cancellation, one more alternative of the body; nil: none.
+	Calendar     *CalendarEvent
 	ExtraHeaders [][2]string
 }
 
@@ -297,7 +299,12 @@ func buildMessage(c *Composed, boundary func() string) ([]byte, error) {
 	if len(related) > 0 {
 		html = mailbuild.NewMultipart("multipart/related", append([]mailbuild.MimePart{html}, related...))
 	}
-	body := mailbuild.NewMultipart("multipart/alternative", []mailbuild.MimePart{mailbuild.NewText("text/plain", c.Text), html})
+	alternatives := []mailbuild.MimePart{mailbuild.NewText("text/plain", c.Text), html}
+	if c.Calendar != nil {
+		alternatives = append(alternatives,
+			mailbuild.NewCalendar(string(c.Calendar.Method), "invite.ics", c.Calendar.ICS()))
+	}
+	body := mailbuild.NewMultipart("multipart/alternative", alternatives)
 	if len(mixed) > 0 {
 		body = mailbuild.NewMultipart("multipart/mixed", append([]mailbuild.MimePart{body}, mixed...))
 	}

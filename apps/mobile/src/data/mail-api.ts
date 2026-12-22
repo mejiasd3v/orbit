@@ -4,16 +4,21 @@
  * and sanitizes every body.
  */
 import {
+  cancelBooking as cancelBookingRequest,
   cancelMailOutbound,
   checkMailDraft,
+  createBookingPage,
   createMailDraft,
   createMailViewUrl,
+  deleteBookingPage,
   deleteMailDraft,
   getMailCounts,
   getMailDraft,
   getMailMe,
   getMailSendPolicy,
   getMailThread,
+  listBookingPages,
+  listBookings,
   listFromAddresses,
   listMailDrafts,
   listMailOutbound,
@@ -23,10 +28,14 @@ import {
   searchMailContacts,
   sendMailDraft,
   setMailSenderPref,
+  updateBookingPage,
   updateMailDraft,
   updateMailThread,
 } from '@orbit/api/generated/sdk.gen'
 import type {
+  Booking,
+  BookingPage,
+  BookingPageBody,
   CreateMailDraftBody,
   MailContact,
   MailCounts,
@@ -49,7 +58,7 @@ import { absoluteViewUrl } from './mail-frame'
 import { type ProxyAccess, proxyHeaders } from './accounts'
 import type { OrbitClient } from './orbit'
 
-export type { MailContact, MailCounts, MailDraft, MailFromAddress, MailMe, MailOutbound, MailOutboundItem, MailThreadDetail, MailThreadPage, MailThreadSummary }
+export type { Booking, BookingPage, BookingPageBody, MailContact, MailCounts, MailDraft, MailFromAddress, MailMe, MailOutbound, MailOutboundItem, MailThreadDetail, MailThreadPage, MailThreadSummary }
 
 const at = (client: OrbitClient, workspaceId: string) => ({ client, path: { workspace_id: workspaceId }, throwOnError: true as const })
 
@@ -158,4 +167,32 @@ export async function contacts(client: OrbitClient, workspaceId: string, q: stri
 /** The workspace's send limits and pause (owners and admins). */
 export async function sendPolicy(client: OrbitClient, workspaceId: string): Promise<MailSendPolicy> {
   return (await getMailSendPolicy(at(client, workspaceId))).data
+}
+
+// ---- booking pages
+
+/** The user's own booking pages, by title. */
+export async function bookingPages(client: OrbitClient, workspaceId: string): Promise<BookingPage[]> {
+  return (await listBookingPages(at(client, workspaceId))).data
+}
+
+/** Makes a page, or with `pageId` changes one. */
+export async function saveBookingPage(client: OrbitClient, workspaceId: string, pageId: string | null, body: BookingPageBody): Promise<BookingPage> {
+  return pageId
+    ? (await updateBookingPage({ client, path: { workspace_id: workspaceId, page_id: pageId }, body, throwOnError: true })).data
+    : (await createBookingPage({ ...at(client, workspaceId), body })).data
+}
+
+export async function removeBookingPage(client: OrbitClient, workspaceId: string, pageId: string): Promise<void> {
+  await deleteBookingPage({ client, path: { workspace_id: workspaceId, page_id: pageId }, throwOnError: true })
+}
+
+/** The bookings to come, or with `past` the ones that are over or cancelled. */
+export async function bookings(client: OrbitClient, workspaceId: string, past: boolean): Promise<Booking[]> {
+  return (await listBookings({ ...at(client, workspaceId), query: { past } })).data
+}
+
+/** Cancels a booking; the guest gets a mail with the reason. */
+export async function cancelBooking(client: OrbitClient, workspaceId: string, bookingId: string, reason: string): Promise<Booking> {
+  return (await cancelBookingRequest({ client, path: { workspace_id: workspaceId, booking_id: bookingId }, body: { reason }, throwOnError: true })).data
 }

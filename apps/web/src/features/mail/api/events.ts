@@ -1,4 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query'
+import { queryKeys } from '@/api/queryKeys'
 import { mailKeys } from './keys'
 
 /**
@@ -72,6 +73,9 @@ async function run(queryClient: QueryClient, workspaceId: string, refresh: Refre
       // the Sent, Scheduled and Outbox views and the drafts follow the same event (a send, a bounce, a held release)
       queryClient.invalidateQueries({ queryKey: mailKeys.outboundAll(workspaceId) }, { throwOnError: true }),
       queryClient.invalidateQueries({ queryKey: mailKeys.draftsAll(workspaceId) }, { throwOnError: true }),
+      // a guest's booking or cancellation arrives as mail
+      queryClient.invalidateQueries({ queryKey: mailKeys.bookingsAll(workspaceId) }, { throwOnError: true }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.calendar(workspaceId) }, { throwOnError: true }),
       ...threads.map((threadId) =>
         queryClient.invalidateQueries({ queryKey: mailKeys.thread(workspaceId, threadId) }, { throwOnError: true }),
       ),

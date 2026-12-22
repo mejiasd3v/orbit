@@ -4,10 +4,10 @@ import type { CalendarEvent, CalendarRange, CalendarTask } from '@orbit/api/gene
 import { agendaDays, changeBody, createBody, DEFAULT_FILTER, eventDays, eventForm, findOccurrence, isDay, monthQuery, moveStart, newEventForm, parseFilter, reminderText, repeatChoice, repeatText, rowTimes, timesProblem, whenText } from './calendar'
 
 const event = (id: string, starts_at: string, ends_at: string, fields: Partial<CalendarEvent> = {}): CalendarEvent => ({
-  id, starts_at, ends_at, title: id, calendar_id: 'c', all_day: false, can_edit: true, created_at: starts_at, created_by: 'me', description: '', location: '', occurrence: null, people: [], reminder_minutes: null, repeat: null, timezone: 'UTC', updated_at: starts_at, version: 1, ...fields,
+  id, starts_at, ends_at, title: id, calendar_id: 'c', all_day: false, busy: true, can_edit: true, created_at: starts_at, created_by: 'me', description: '', location: '', occurrence: null, people: [], reminder_minutes: null, repeat: null, timezone: 'UTC', updated_at: starts_at, version: 1, ...fields,
 })
 const task = (id: string, due_at: string, assignee_ids: string[]): CalendarTask => ({ id, due_at, assignee_ids, due_start_at: null, number: 1, project_id: 'p', project_key: 'P', status_category: 'started', status_color: '#fff', title: id })
-const range = (fields: Partial<CalendarRange>): CalendarRange => ({ events: [], tasks: [], ...fields })
+const range = (fields: Partial<CalendarRange>): CalendarRange => ({ events: [], tasks: [], bookings: [], ...fields })
 const off = event('off', '2027-01-05T00:00:00Z', '2027-01-07T00:00:00Z', { all_day: true })
 /** ICU versions differ in the space before AM and PM. */
 const plain = (text: string) => text.replace(/\s/g, ' ')
@@ -28,13 +28,14 @@ test('the agenda groups by day: a longer event on each day, whole days first, th
   const days = agendaDays(
     range({
       events: [event('b', '2027-01-06T15:00:00Z', '2027-01-06T16:00:00Z'), event('a', '2027-01-06T09:00:00Z', '2027-01-06T10:00:00Z'), off, event('hidden', '2027-01-06T09:00:00Z', '2027-01-06T10:00:00Z', { calendar_id: 'x' })],
+      bookings: [{ id: 'book', title: 'Call', guest_name: 'Ann', location: '', thread_id: null, starts_at: '2027-01-06T12:00:00Z', ends_at: '2027-01-06T12:30:00Z' }],
       tasks: [task('mine', '2027-01-06T08:00:00Z', ['me']), task('hers', '2027-01-06T08:00:00Z', ['ann'])],
     }),
     '2027-01', { hidden: ['x'], tasks: 'mine' }, 'me', 'UTC', ['2027-01-20', '2027-02-01'],
   )
   expect(days.map(({ day, items }) => [day, items.map((item) => `${item.key.replace(/:$/, '')} ${item.part}`)])).toEqual([
     ['2027-01-05', ['off first']],
-    ['2027-01-06', ['off last', 'a whole', 'b whole', 'mine whole']],
+    ['2027-01-06', ['off last', 'a whole', 'book whole', 'b whole', 'mine whole']],
     ['2027-01-20', []],
   ])
   const tasksOf = (tasks: 'mine' | 'all' | 'none') => agendaDays(range({ tasks: [task('mine', '2027-01-06T08:00:00Z', ['me']), task('hers', '2027-01-06T08:00:00Z', ['ann'])] }), '2027-01', { hidden: [], tasks }, 'me', 'UTC').flatMap(({ items }) => items).length

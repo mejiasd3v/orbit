@@ -62,6 +62,7 @@ export function EventDetails({ event, timeZone, onEdit, onClose }: { event: Cale
         <p className="m-0 text-xs text-muted-foreground">
           {calendar?.name ?? 'Another member’s calendar'}
           {event.reminder_minutes !== null && event.reminder_minutes !== undefined ? ` · Reminder: ${reminderText(event.reminder_minutes).toLowerCase()}` : ''}
+          {event.busy ? '' : ' · Shows as free'}
         </p>
         {mine ? (
           <div className="flex items-center gap-2">

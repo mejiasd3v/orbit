@@ -693,6 +693,16 @@ When the files make a message too large, the composer offers **Send as a link** 
 
 A mailbox can have a vacation reply (**Settings → Mail → Mail preferences**: dates, subject, text, and optionally only for contacts). Orbit replies only when all are true: the message is in the Inbox (not Spam), DMARC did not fail, the envelope sender is authenticated (SPF passed for its domain, or DMARC passed with that same domain as the From domain, or it was sent from a mailbox of this Orbit), the sender is not empty (`<>`), the message has no `Auto-Submitted` header other than `no`, no `Precedence: bulk`, `list` or `junk`, and no `List-Id` or `List-Unsubscribe`, the mailbox address is in To or Cc, the sender is not a mailbox of the same workspace, and the mailbox did not reply to this sender in the last 7 days. The reply has `Auto-Submitted: auto-replied` and goes through the normal send path, so it is signed and counted in the limits.
 
+#### Booking pages
+
+A member can share a booking page (**Mail → Bookings**): `https://<public origin>/book/<name>-<random>`. Anyone with the link sees the free times and books one with a name and an email address, without an account. The guest gets a mail from the member's address with a calendar invitation (`text/calendar`) and a link to cancel. The mail is in the member's Inbox as an unread conversation, and the guest's answers arrive in it.
+
+- **Free times.** They come from the page's weekly hours, minimum notice, buffer and number of days ahead. Orbit leaves out the member's other bookings in the same workspace and the **Busy** events of their Orbit calendar (their own, and those they are invited to and did not decline). It does not read calendars outside Orbit, so a member who also uses one must keep the weekly hours in step with it.
+- **Sending.** The mail goes through the normal send path (route, DKIM, limits, suppression list) with `Auto-Submitted: auto-generated`. While the domain cannot send, sending is paused, or an Orbit Cloud workspace is read-only, the page shows no times.
+- **Abuse.** The page is public, so the mail to the guest holds none of the guest's text except the name, which cannot be a link. The guest's note shows only in **Bookings**. One client address can make 60 reads and 10 bookings or cancellations in a minute. One page takes 100 bookings in 24 hours, and one guest address can have 5 bookings to come with a member. The client address comes from the proxy, so set `ORBIT_TRUSTED_PROXIES` correctly.
+- **Cancel link.** `https://<public origin>/booking/<token>`. The token is 32 random bytes, made when the mail is sent; the database keeps only its SHA-256. The sent message in the mailbox has the link, as the guest's answers usually do, so everyone who reads a shared mailbox can open it. Use a personal address for a page that others must not cancel.
+- **Off.** With **Mail** off in Admin → Mail, or the workspace in the trash, the links answer 404. A member who leaves the workspace takes their pages and bookings with them, and guests get no mail about it.
+
 #### Purge
 
 The `mail.purge` job runs every day. It deletes:

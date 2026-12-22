@@ -618,6 +618,11 @@ func (s *Store) RetryRecipient(ctx context.Context, workspaceID, membershipID, o
 	if (outboundStatus != "released" && outboundStatus != "done") || (status != "bounced" && status != "suppressed") {
 		return RecipientStatus{}, Conflict("recipient_not_failed")
 	}
+	if stale, err := staleConfirmation(ctx, tx, outboundID); err != nil {
+		return RecipientStatus{}, err
+	} else if stale {
+		return RecipientStatus{}, Conflict("recipient_not_failed")
+	}
 	result, err := tx.ExecContext(ctx, "DELETE FROM mail_suppressions WHERE workspace_id = $1 AND address = $2",
 		workspaceID.String(), mail.ToLowercase(address))
 	if err != nil {

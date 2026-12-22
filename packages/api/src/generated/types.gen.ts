@@ -787,6 +787,127 @@ export type BoardLaneCount = {
     key: string | null;
 };
 
+export type Booking = {
+    cancel_reason: string;
+    /**
+     * host or guest, for a cancelled booking.
+     */
+    cancelled_by: string | null;
+    created_at: string;
+    ends_at: string;
+    guest_email: string;
+    guest_name: string;
+    guest_timezone: string;
+    id: string;
+    location: string;
+    /**
+     * What the guest wrote.
+     */
+    note: string;
+    /**
+     * null once the page is deleted.
+     */
+    page_id: string | null;
+    starts_at: string;
+    /**
+     * confirmed or cancelled.
+     */
+    status: string;
+    /**
+     * The mail thread of the confirmation; null until it is sent.
+     */
+    thread_id: string | null;
+    title: string;
+};
+
+export type BookingHours = {
+    /**
+     * 1 (Monday) to 7 (Sunday).
+     */
+    day: number;
+    end: string;
+    /**
+     * HH:MM, 24 hours, in the page's time zone.
+     */
+    start: string;
+};
+
+export type BookingPage = {
+    active: boolean;
+    /**
+     * The address the confirmations go from.
+     */
+    address: string;
+    address_id: string;
+    buffer_minutes: number;
+    created_at: string;
+    /**
+     * Plain text, shown on the page.
+     */
+    description: string;
+    duration_minutes: number;
+    horizon_days: number;
+    /**
+     * The sender name of the address, shown on the page.
+     */
+    host_name: string;
+    hours: Array<BookingHours>;
+    id: string;
+    /**
+     * Plain text or a link, shown to the guest once the time is booked.
+     */
+    location: string;
+    notice_minutes: number;
+    timezone: string;
+    title: string;
+    updated_at: string;
+    /**
+     * The public link.
+     */
+    url: string;
+};
+
+export type BookingPageBody = {
+    /**
+     * Default: on.
+     */
+    active?: boolean | null;
+    /**
+     * Default: the first address the caller can send as.
+     */
+    address_id?: string | null;
+    /**
+     * 0 to 240; default 0.
+     */
+    buffer_minutes?: number | null;
+    description?: string | null;
+    /**
+     * 5 to 480; default 30.
+     */
+    duration_minutes?: number | null;
+    /**
+     * 1 to 60; default 30.
+     */
+    horizon_days?: number | null;
+    /**
+     * Up to 28 windows. Default: Monday to Friday, 09:00 to 17:00.
+     */
+    hours?: Array<BookingHours> | null;
+    location?: string | null;
+    /**
+     * 0 to 20160; default 240.
+     */
+    notice_minutes?: number | null;
+    /**
+     * Default: the caller's own, else UTC.
+     */
+    timezone?: string | null;
+    /**
+     * 1 to 120 characters; required for a new page.
+     */
+    title?: string | null;
+};
+
 /**
  * The integration that posted a message. `author_id` of such a message is the member who set the
  * integration up; show this name and icon instead.
@@ -891,11 +1012,28 @@ export type Calendar = {
     updated_at: string;
 };
 
+export type CalendarBooking = {
+    ends_at: string;
+    guest_name: string;
+    id: string;
+    location: string;
+    starts_at: string;
+    /**
+     * The mail thread of its confirmation; null until it is sent.
+     */
+    thread_id: string | null;
+    title: string;
+};
+
 export type CalendarEvent = {
     /**
      * starts_at and ends_at are UTC midnights of days, and the end day is not included.
      */
     all_day: boolean;
+    /**
+     * The time is taken: booking pages do not offer it.
+     */
+    busy: boolean;
     calendar_id: string;
     /**
      * The caller may change and delete it.
@@ -937,6 +1075,10 @@ export type CalendarPerson = {
 };
 
 export type CalendarRange = {
+    /**
+     * The caller's own confirmed bookings.
+     */
+    bookings: Array<CalendarBooking>;
     /**
      * The occurrences that touch the range, by start.
      */
@@ -984,6 +1126,13 @@ export type CalendarTask = {
     status_category: string;
     status_color: string;
     title: string;
+};
+
+export type CancelBookingBody = {
+    /**
+     * Up to 500 characters; the guest reads it in the mail.
+     */
+    reason?: string;
 };
 
 export type CategoryRecord = {
@@ -1841,6 +1990,10 @@ export type CreateCalendarBody = {
 export type CreateCalendarEventBody = {
     all_day?: boolean | null;
     /**
+     * The time is taken: booking pages do not offer it. Default: on, or off for an all-day event.
+     */
+    busy?: boolean | null;
+    /**
      * Default for a new event: the personal calendar.
      */
     calendar_id?: string | null;
@@ -2226,6 +2379,26 @@ export type CreateProviderSendRouteBody = {
         [key: string]: string;
     };
     settings?: null | RouteSettings;
+};
+
+export type CreatePublicBookingBody = {
+    email: string;
+    /**
+     * 1 to 80 characters, not a link.
+     */
+    name: string;
+    /**
+     * Up to 1,000 characters, for the host only.
+     */
+    note?: string;
+    /**
+     * One of the page's slots.
+     */
+    starts_at: string;
+    /**
+     * The guest's IANA time zone, for the times in the mail; default the page's.
+     */
+    timezone?: string;
 };
 
 export type CreateTaskBody = {
@@ -8916,6 +9089,42 @@ export type PublicAttachment = {
     task_id: string;
 };
 
+export type PublicBooking = {
+    /**
+     * The path of the page to book another time; null when it is off or deleted.
+     */
+    booking_path: string | null;
+    /**
+     * The guest can still cancel it.
+     */
+    can_cancel: boolean;
+    ends_at: string;
+    host_name: string;
+    location: string;
+    starts_at: string;
+    /**
+     * confirmed or cancelled.
+     */
+    status: string;
+    /**
+     * The guest's time zone.
+     */
+    timezone: string;
+    title: string;
+};
+
+export type PublicBookingPage = {
+    description: string;
+    duration_minutes: number;
+    host_name: string;
+    /**
+     * The start of every free time, oldest first.
+     */
+    slots: Array<string>;
+    timezone: string;
+    title: string;
+};
+
 /**
  * One task of a bulk update. A missing field keeps its value.
  */
@@ -13420,6 +13629,10 @@ export type UpdateCalendarBody = {
 
 export type UpdateCalendarEventBody = {
     all_day?: boolean | null;
+    /**
+     * The time is taken: booking pages do not offer it. Default: on, or off for an all-day event.
+     */
+    busy?: boolean | null;
     /**
      * Default for a new event: the personal calendar.
      */
@@ -35058,6 +35271,238 @@ export type GetAccountTrialResponses = {
 
 export type GetAccountTrialResponse = GetAccountTrialResponses[keyof GetAccountTrialResponses];
 
+export type GetPublicBookingPageData = {
+    body?: never;
+    headers?: {
+        /**
+         * Frontend contract identifier. Unsupported values return contract_mismatch; current value: orbit-api-v1.
+         */
+        'X-Orbit-Contract'?: string;
+    };
+    path: {
+        slug: string;
+    };
+    query?: never;
+    url: '/api/v1/book/{slug}';
+};
+
+export type GetPublicBookingPageErrors = {
+    /**
+     * invalid_proxy_headers
+     */
+    400: TaskProblem;
+    /**
+     * mail_not_found
+     */
+    404: TaskProblem;
+    /**
+     * contract_mismatch
+     */
+    409: TaskProblem;
+    /**
+     * request_too_large
+     */
+    413: TaskProblem;
+    /**
+     * rate_limited
+     */
+    429: TaskProblem;
+    /**
+     * internal_error
+     */
+    500: TaskProblem;
+    /**
+     * internal_error or another documented stable code
+     */
+    default: TaskProblem;
+};
+
+export type GetPublicBookingPageError = GetPublicBookingPageErrors[keyof GetPublicBookingPageErrors];
+
+export type GetPublicBookingPageResponses = {
+    200: PublicBookingPage;
+};
+
+export type GetPublicBookingPageResponse = GetPublicBookingPageResponses[keyof GetPublicBookingPageResponses];
+
+export type CreatePublicBookingData = {
+    body: CreatePublicBookingBody;
+    headers?: {
+        /**
+         * Frontend contract identifier. Unsupported values return contract_mismatch; current value: orbit-api-v1.
+         */
+        'X-Orbit-Contract'?: string;
+    };
+    path: {
+        slug: string;
+    };
+    query?: never;
+    url: '/api/v1/book/{slug}';
+};
+
+export type CreatePublicBookingErrors = {
+    /**
+     * invalid_proxy_headers, invalid_request
+     */
+    400: TaskProblem;
+    /**
+     * origin_forbidden
+     */
+    403: TaskProblem;
+    /**
+     * mail_not_found
+     */
+    404: TaskProblem;
+    /**
+     * contract_mismatch, slot_taken, booking_limit, booking_unavailable
+     */
+    409: TaskProblem;
+    /**
+     * request_too_large
+     */
+    413: TaskProblem;
+    /**
+     * validation_failed
+     */
+    422: TaskProblem;
+    /**
+     * rate_limited
+     */
+    429: TaskProblem;
+    /**
+     * internal_error
+     */
+    500: TaskProblem;
+    /**
+     * internal_error or another documented stable code
+     */
+    default: TaskProblem;
+};
+
+export type CreatePublicBookingError = CreatePublicBookingErrors[keyof CreatePublicBookingErrors];
+
+export type CreatePublicBookingResponses = {
+    201: PublicBooking;
+};
+
+export type CreatePublicBookingResponse = CreatePublicBookingResponses[keyof CreatePublicBookingResponses];
+
+export type GetPublicBookingData = {
+    body?: never;
+    headers?: {
+        /**
+         * Frontend contract identifier. Unsupported values return contract_mismatch; current value: orbit-api-v1.
+         */
+        'X-Orbit-Contract'?: string;
+    };
+    path: {
+        token: string;
+    };
+    query?: never;
+    url: '/api/v1/booking/{token}';
+};
+
+export type GetPublicBookingErrors = {
+    /**
+     * invalid_proxy_headers
+     */
+    400: TaskProblem;
+    /**
+     * mail_not_found
+     */
+    404: TaskProblem;
+    /**
+     * contract_mismatch
+     */
+    409: TaskProblem;
+    /**
+     * request_too_large
+     */
+    413: TaskProblem;
+    /**
+     * rate_limited
+     */
+    429: TaskProblem;
+    /**
+     * internal_error
+     */
+    500: TaskProblem;
+    /**
+     * internal_error or another documented stable code
+     */
+    default: TaskProblem;
+};
+
+export type GetPublicBookingError = GetPublicBookingErrors[keyof GetPublicBookingErrors];
+
+export type GetPublicBookingResponses = {
+    200: PublicBooking;
+};
+
+export type GetPublicBookingResponse = GetPublicBookingResponses[keyof GetPublicBookingResponses];
+
+export type CancelPublicBookingData = {
+    body: CancelBookingBody;
+    headers?: {
+        /**
+         * Frontend contract identifier. Unsupported values return contract_mismatch; current value: orbit-api-v1.
+         */
+        'X-Orbit-Contract'?: string;
+    };
+    path: {
+        token: string;
+    };
+    query?: never;
+    url: '/api/v1/booking/{token}/cancel';
+};
+
+export type CancelPublicBookingErrors = {
+    /**
+     * invalid_proxy_headers, invalid_request
+     */
+    400: TaskProblem;
+    /**
+     * origin_forbidden
+     */
+    403: TaskProblem;
+    /**
+     * mail_not_found
+     */
+    404: TaskProblem;
+    /**
+     * contract_mismatch, booking_started
+     */
+    409: TaskProblem;
+    /**
+     * request_too_large
+     */
+    413: TaskProblem;
+    /**
+     * validation_failed
+     */
+    422: TaskProblem;
+    /**
+     * rate_limited
+     */
+    429: TaskProblem;
+    /**
+     * internal_error
+     */
+    500: TaskProblem;
+    /**
+     * internal_error or another documented stable code
+     */
+    default: TaskProblem;
+};
+
+export type CancelPublicBookingError = CancelPublicBookingErrors[keyof CancelPublicBookingErrors];
+
+export type CancelPublicBookingResponses = {
+    200: PublicBooking;
+};
+
+export type CancelPublicBookingResponse = CancelPublicBookingResponses[keyof CancelPublicBookingResponses];
+
 export type ListChatBlocksData = {
     body?: never;
     headers?: {
@@ -48327,6 +48772,374 @@ export type DownloadMailAttachmentResponses = {
 };
 
 export type DownloadMailAttachmentResponse = DownloadMailAttachmentResponses[keyof DownloadMailAttachmentResponses];
+
+export type ListBookingPagesData = {
+    body?: never;
+    headers?: {
+        /**
+         * Frontend contract identifier. Unsupported values return contract_mismatch; current value: orbit-api-v1.
+         */
+        'X-Orbit-Contract'?: string;
+    };
+    path: {
+        workspace_id: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspace_id}/mail/booking-pages';
+};
+
+export type ListBookingPagesErrors = {
+    /**
+     * invalid_proxy_headers
+     */
+    400: TaskProblem;
+    /**
+     * authentication_required
+     */
+    401: TaskProblem;
+    /**
+     * mail_disabled
+     */
+    403: TaskProblem;
+    /**
+     * mail_not_found
+     */
+    404: TaskProblem;
+    /**
+     * contract_mismatch
+     */
+    409: TaskProblem;
+    /**
+     * request_too_large
+     */
+    413: TaskProblem;
+    /**
+     * internal_error
+     */
+    500: TaskProblem;
+    /**
+     * internal_error or another documented stable code
+     */
+    default: TaskProblem;
+};
+
+export type ListBookingPagesError = ListBookingPagesErrors[keyof ListBookingPagesErrors];
+
+export type ListBookingPagesResponses = {
+    200: Array<BookingPage>;
+};
+
+export type ListBookingPagesResponse = ListBookingPagesResponses[keyof ListBookingPagesResponses];
+
+export type CreateBookingPageData = {
+    body: BookingPageBody;
+    headers?: {
+        /**
+         * Frontend contract identifier. Unsupported values return contract_mismatch; current value: orbit-api-v1.
+         */
+        'X-Orbit-Contract'?: string;
+    };
+    path: {
+        workspace_id: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspace_id}/mail/booking-pages';
+};
+
+export type CreateBookingPageErrors = {
+    /**
+     * invalid_proxy_headers, invalid_request
+     */
+    400: TaskProblem;
+    /**
+     * authentication_required
+     */
+    401: TaskProblem;
+    /**
+     * origin_forbidden, mail_disabled
+     */
+    403: TaskProblem;
+    /**
+     * mail_not_found
+     */
+    404: TaskProblem;
+    /**
+     * contract_mismatch, booking_pages_limit
+     */
+    409: TaskProblem;
+    /**
+     * request_too_large
+     */
+    413: TaskProblem;
+    /**
+     * validation_failed
+     */
+    422: TaskProblem;
+    /**
+     * internal_error
+     */
+    500: TaskProblem;
+    /**
+     * internal_error or another documented stable code
+     */
+    default: TaskProblem;
+};
+
+export type CreateBookingPageError = CreateBookingPageErrors[keyof CreateBookingPageErrors];
+
+export type CreateBookingPageResponses = {
+    201: BookingPage;
+};
+
+export type CreateBookingPageResponse = CreateBookingPageResponses[keyof CreateBookingPageResponses];
+
+export type DeleteBookingPageData = {
+    body?: never;
+    headers?: {
+        /**
+         * Frontend contract identifier. Unsupported values return contract_mismatch; current value: orbit-api-v1.
+         */
+        'X-Orbit-Contract'?: string;
+    };
+    path: {
+        workspace_id: string;
+        page_id: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspace_id}/mail/booking-pages/{page_id}';
+};
+
+export type DeleteBookingPageErrors = {
+    /**
+     * invalid_proxy_headers
+     */
+    400: TaskProblem;
+    /**
+     * authentication_required
+     */
+    401: TaskProblem;
+    /**
+     * origin_forbidden, mail_disabled
+     */
+    403: TaskProblem;
+    /**
+     * mail_not_found
+     */
+    404: TaskProblem;
+    /**
+     * contract_mismatch
+     */
+    409: TaskProblem;
+    /**
+     * request_too_large
+     */
+    413: TaskProblem;
+    /**
+     * internal_error
+     */
+    500: TaskProblem;
+    /**
+     * internal_error or another documented stable code
+     */
+    default: TaskProblem;
+};
+
+export type DeleteBookingPageError = DeleteBookingPageErrors[keyof DeleteBookingPageErrors];
+
+export type DeleteBookingPageResponses = {
+    204: void;
+};
+
+export type DeleteBookingPageResponse = DeleteBookingPageResponses[keyof DeleteBookingPageResponses];
+
+export type UpdateBookingPageData = {
+    body: BookingPageBody;
+    headers?: {
+        /**
+         * Frontend contract identifier. Unsupported values return contract_mismatch; current value: orbit-api-v1.
+         */
+        'X-Orbit-Contract'?: string;
+    };
+    path: {
+        workspace_id: string;
+        page_id: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspace_id}/mail/booking-pages/{page_id}';
+};
+
+export type UpdateBookingPageErrors = {
+    /**
+     * invalid_proxy_headers, invalid_request
+     */
+    400: TaskProblem;
+    /**
+     * authentication_required
+     */
+    401: TaskProblem;
+    /**
+     * origin_forbidden, mail_disabled
+     */
+    403: TaskProblem;
+    /**
+     * mail_not_found
+     */
+    404: TaskProblem;
+    /**
+     * contract_mismatch
+     */
+    409: TaskProblem;
+    /**
+     * request_too_large
+     */
+    413: TaskProblem;
+    /**
+     * validation_failed
+     */
+    422: TaskProblem;
+    /**
+     * internal_error
+     */
+    500: TaskProblem;
+    /**
+     * internal_error or another documented stable code
+     */
+    default: TaskProblem;
+};
+
+export type UpdateBookingPageError = UpdateBookingPageErrors[keyof UpdateBookingPageErrors];
+
+export type UpdateBookingPageResponses = {
+    200: BookingPage;
+};
+
+export type UpdateBookingPageResponse = UpdateBookingPageResponses[keyof UpdateBookingPageResponses];
+
+export type ListBookingsData = {
+    body?: never;
+    headers?: {
+        /**
+         * Frontend contract identifier. Unsupported values return contract_mismatch; current value: orbit-api-v1.
+         */
+        'X-Orbit-Contract'?: string;
+    };
+    path: {
+        workspace_id: string;
+    };
+    query?: {
+        /**
+         * The bookings that are over or cancelled, instead of the ones to come.
+         */
+        past?: boolean;
+    };
+    url: '/api/v1/workspaces/{workspace_id}/mail/bookings';
+};
+
+export type ListBookingsErrors = {
+    /**
+     * invalid_proxy_headers
+     */
+    400: TaskProblem;
+    /**
+     * authentication_required
+     */
+    401: TaskProblem;
+    /**
+     * mail_disabled
+     */
+    403: TaskProblem;
+    /**
+     * mail_not_found
+     */
+    404: TaskProblem;
+    /**
+     * contract_mismatch
+     */
+    409: TaskProblem;
+    /**
+     * request_too_large
+     */
+    413: TaskProblem;
+    /**
+     * internal_error
+     */
+    500: TaskProblem;
+    /**
+     * internal_error or another documented stable code
+     */
+    default: TaskProblem;
+};
+
+export type ListBookingsError = ListBookingsErrors[keyof ListBookingsErrors];
+
+export type ListBookingsResponses = {
+    200: Array<Booking>;
+};
+
+export type ListBookingsResponse = ListBookingsResponses[keyof ListBookingsResponses];
+
+export type CancelBookingData = {
+    body: CancelBookingBody;
+    headers?: {
+        /**
+         * Frontend contract identifier. Unsupported values return contract_mismatch; current value: orbit-api-v1.
+         */
+        'X-Orbit-Contract'?: string;
+    };
+    path: {
+        workspace_id: string;
+        booking_id: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspace_id}/mail/bookings/{booking_id}/cancel';
+};
+
+export type CancelBookingErrors = {
+    /**
+     * invalid_proxy_headers, invalid_request
+     */
+    400: TaskProblem;
+    /**
+     * authentication_required
+     */
+    401: TaskProblem;
+    /**
+     * origin_forbidden, mail_disabled
+     */
+    403: TaskProblem;
+    /**
+     * mail_not_found
+     */
+    404: TaskProblem;
+    /**
+     * contract_mismatch, booking_started
+     */
+    409: TaskProblem;
+    /**
+     * request_too_large
+     */
+    413: TaskProblem;
+    /**
+     * validation_failed
+     */
+    422: TaskProblem;
+    /**
+     * internal_error
+     */
+    500: TaskProblem;
+    /**
+     * internal_error or another documented stable code
+     */
+    default: TaskProblem;
+};
+
+export type CancelBookingError = CancelBookingErrors[keyof CancelBookingErrors];
+
+export type CancelBookingResponses = {
+    200: Booking;
+};
+
+export type CancelBookingResponse = CancelBookingResponses[keyof CancelBookingResponses];
 
 export type SearchMailContactsData = {
     body?: never;

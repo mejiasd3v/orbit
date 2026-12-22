@@ -60,6 +60,7 @@ type calendarEventArgs struct {
 	Description     *string                      `json:"description"`
 	Location        *string                      `json:"location"`
 	Timezone        *string                      `json:"timezone"`
+	Busy            *bool                        `json:"busy"`
 	Repeat          httpx.Patch[calendar.Repeat] `json:"repeat"`
 	ReminderMinutes httpx.Patch[int64]           `json:"reminder_minutes"`
 	PeopleIDs       *mailList                    `json:"people_ids"`
@@ -71,7 +72,7 @@ type calendarEventArgs struct {
 
 func (a calendarEventArgs) input() (calendar.Input, error) {
 	input := calendar.Input{Title: a.Title, Description: a.Description, Location: a.Location, Timezone: a.Timezone,
-		Repeat: a.Repeat, ReminderMinutes: a.ReminderMinutes}
+		Busy: a.Busy, Repeat: a.Repeat, ReminderMinutes: a.ReminderMinutes}
 	var err error
 	if input.CalendarID, err = optionalID(a.CalendarID); err != nil {
 		return input, err
