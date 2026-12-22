@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	"github.com/coollabsio/orbit/server/internal/access"
+	"github.com/coollabsio/orbit/server/internal/calendar"
 	"github.com/coollabsio/orbit/server/internal/platform/db"
 	"github.com/coollabsio/orbit/server/internal/platform/id"
 	"github.com/coollabsio/orbit/server/internal/platform/timestamp"
@@ -17,7 +18,10 @@ import (
 const notificationColumns = "id, workspace_id, recipient_user_id, actor_user_id, kind, task_id, comment_id, " +
 	"page_id, page_thread_id, page_comment_id, page_block_id, chat_conversation_id, chat_message_id, import_source, " +
 	"import_id, import_status, github_repository, github_pull_number, github_actor_login, github_review_state, " +
-	"chat_report_id, read_at, created_at, " +
+	"chat_report_id, event_id, event_starts_at, " +
+	"(SELECT e.title FROM calendar_events e WHERE e.id = notifications.event_id) AS event_title, " +
+	"(SELECT e.all_day FROM calendar_events e WHERE e.id = notifications.event_id) AS event_all_day, " +
+	"read_at, created_at, " +
 	"(SELECT s.name FROM tasks t JOIN task_statuses s ON s.id = t.status_id WHERE t.id = notifications.task_id) AS task_status_name, " +
 	"(SELECT s.color FROM tasks t JOIN task_statuses s ON s.id = t.status_id WHERE t.id = notifications.task_id) AS task_status_color, " +
 	"(SELECT s.category FROM tasks t JOIN task_statuses s ON s.id = t.status_id WHERE t.id = notifications.task_id) AS task_status_category"
@@ -62,6 +66,8 @@ func (s *Store) Notifications(ctx context.Context, workspaceID, actorID id.ID, u
 			"OR EXISTS (SELECT 1 FROM chat_members WHERE chat_members.conversation_id = c.id " +
 			"AND chat_members.user_id = notifications.recipient_user_id)) AND ").
 		Push(reachableDMSQL).Push("))").
+		// Calendar notices stay hidden once the recipient no longer sees the event.
+		Push(" AND ").Push(calendar.NoticeVisibleSQL).
 		// Task notifications stay hidden once the recipient no longer sees the project.
 		Push(" AND (task_id IS NULL OR ").Push(scope.Task("notifications.task_id")).Push(")")
 	if unreadOnly {
@@ -112,7 +118,8 @@ func (s *Store) MarkNotificationRead(ctx context.Context, workspaceID, actorID, 
 		return NotificationRecord{}, err
 	}
 	notification, err := scanNotification(tx.QueryRowContext(ctx, "SELECT "+notificationColumns+" FROM notifications "+
-		"WHERE id = $1 AND workspace_id = $2 AND recipient_user_id = $3", notificationID, workspaceID, actorID).Scan)
+		"WHERE id = $1 AND workspace_id = $2 AND recipient_user_id = $3 AND "+calendar.NoticeVisibleSQL,
+		notificationID, workspaceID, actorID).Scan)
 	if err != nil {
 		return NotificationRecord{}, noRows(err)
 	}
@@ -139,13 +146,14 @@ func scanNotification(scan func(dest ...any) error) (NotificationRecord, error) 
 		n                                                   NotificationRecord
 		idText, workspaceText, recipientText, actorText     string
 		task, comment, page, thread, pageComment, chat, msg *string
-		importID, report                                    *string
+		importID, report, event                             *string
+		eventStartsAt, eventAllDay                          *int64
 		readAt                                              *int64
 		createdAt                                           int64
 	)
 	if err := scan(&idText, &workspaceText, &recipientText, &actorText, &n.Kind, &task, &comment, &page, &thread,
 		&pageComment, &n.PageBlockID, &chat, &msg, &n.ImportSource, &importID, &n.ImportStatus, &n.GithubRepository,
-		&n.GithubPullNumber, &n.GithubActorLogin, &n.GithubReviewState, &report, &readAt, &createdAt,
+		&n.GithubPullNumber, &n.GithubActorLogin, &n.GithubReviewState, &report, &event, &eventStartsAt, &n.EventTitle, &eventAllDay, &readAt, &createdAt,
 		&n.TaskStatusName, &n.TaskStatusColor, &n.TaskStatusCategory); err != nil {
 		return NotificationRecord{}, err
 	}
@@ -163,12 +171,16 @@ func scanNotification(scan func(dest ...any) error) (NotificationRecord, error) 
 		dst  **id.ID
 	}{{task, &n.TaskID}, {comment, &n.CommentID}, {page, &n.PageID}, {thread, &n.PageThreadID},
 		{pageComment, &n.PageCommentID}, {chat, &n.ChatConversationID}, {msg, &n.ChatMessageID},
-		{importID, &n.ImportID}, {report, &n.ChatReportID}} {
+		{importID, &n.ImportID}, {report, &n.ChatReportID}, {event, &n.EventID}} {
 		if *field.dst, err = socialOptionalID(field.text); err != nil {
 			return NotificationRecord{}, err
 		}
 	}
-	n.ReadAt = millis(readAt)
+	n.ReadAt, n.EventStartsAt = millis(readAt), millis(eventStartsAt)
+	if eventAllDay != nil {
+		allDay := *eventAllDay != 0
+		n.EventAllDay = &allDay
+	}
 	n.CreatedAt = timestamp.Millis(createdAt)
 	return n, nil
 }

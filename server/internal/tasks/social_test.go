@@ -170,6 +170,34 @@ func TestCommentMentionsNotifyNewMembersOnce(t *testing.T) {
 	})
 }
 
+func TestACalendarNoticeIsNotReadWithoutItsEvent(t *testing.T) {
+	testdb.EachBackend(t, func(t *testing.T, database *db.Database) {
+		f := setup(t, database)
+		ctx, store := context.Background(), NewStore(database)
+		calendarID, eventID, notice := id.New(), id.New(), id.New()
+		exec := func(query string, args ...any) {
+			t.Helper()
+			if _, err := database.Pool().ExecContext(ctx, query, args...); err != nil {
+				t.Fatal(err)
+			}
+		}
+		exec("INSERT INTO calendars (id, workspace_id, name, color, created_by, created_at, updated_at) "+
+			"VALUES ($1, $2, 'Team', '#ff0000', $3, 1, 1)", calendarID, f.ws, f.owner)
+		exec("INSERT INTO calendar_events (id, workspace_id, calendar_id, title, starts_at, ends_at, timezone, created_by, "+
+			"created_at, updated_at) VALUES ($1, $2, $3, 'Plan', 1, 2, 'UTC', $4, 1, 1)", eventID, f.ws, calendarID, f.owner)
+		exec("INSERT INTO notifications (id, workspace_id, recipient_user_id, actor_user_id, kind, event_id, event_starts_at, "+
+			"dedupe_key, created_at) VALUES ($1, $2, $3, $4, 'event_reminder', $5, 1, 'reminder', 1)", notice, f.ws, f.member, f.owner, eventID)
+		read, err := store.MarkNotificationRead(ctx, f.ws, f.member, notice, 5)
+		if err != nil || read.EventTitle == nil || *read.EventTitle != "Plan" {
+			t.Fatalf("read = %+v, %v", read, err)
+		}
+		// The owner takes the event into their own calendar: its title is private now.
+		exec("UPDATE calendars SET owner_user_id = $1 WHERE id = $2", f.owner, calendarID)
+		_, err = store.MarkNotificationRead(ctx, f.ws, f.member, notice, 5)
+		expectErr(t, err, ErrNotFound)
+	})
+}
+
 func TestNotificationReadStateIsPerRecipientAndFollowsProjectAccess(t *testing.T) {
 	testdb.EachBackend(t, func(t *testing.T, database *db.Database) {
 		f := setup(t, database)

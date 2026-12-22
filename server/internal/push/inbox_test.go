@@ -111,6 +111,46 @@ func TestInboxNotificationsArePushedOnce(t *testing.T) {
 	})
 }
 
+func TestACalendarNoticeIsPushedToThoseWhoStillSeeTheEvent(t *testing.T) {
+	eachBackend(t, func(t *testing.T, database *db.Database) {
+		f := newFixture(t, database)
+		ada, adaTok := f.member("ada")
+		f.subscribe(adaTok, "https://web.push.apple.com/ada")
+		calendarID, eventID := id.New(), id.New()
+		f.exec("INSERT INTO calendars (id, workspace_id, name, color, created_by, created_at, updated_at) "+
+			"VALUES ($1, $2, 'Team', '#ff0000', $3, 1, 1)", calendarID, f.ws, f.owner)
+		f.exec("INSERT INTO calendar_events (id, workspace_id, calendar_id, title, starts_at, ends_at, timezone, created_by, "+
+			"created_at, updated_at) VALUES ($1, $2, $3, 'Plan', 1800000000000, 1800003600000, 'UTC', $4, 1, 1)",
+			eventID, f.ws, calendarID, f.owner)
+		push := func(want int) []sent {
+			t.Helper()
+			notice := id.New()
+			f.exec("INSERT INTO notifications (id, workspace_id, recipient_user_id, actor_user_id, kind, event_id, event_starts_at, "+
+				"dedupe_key, created_at) VALUES ($1, $2, $3, $4, 'event_reminder', $5, 1800000000000, $6, 1)",
+				notice, f.ws, ada, f.owner, eventID, notice.String())
+			if _, err := f.push.PushInbox(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			pushed := f.sender.take()
+			if len(pushed) != want || f.pushedAt(notice) == nil {
+				t.Fatalf("sent %v, want %d", pushed, want)
+			}
+			return pushed
+		}
+		if url := push(1)[0].payload["url"]; url != "/calendar?event="+eventID.String()+"&date=2027-01-15&workspace="+f.ws.String() {
+			t.Fatalf("url %v", url)
+		}
+		f.exec("UPDATE memberships SET role = 'guest' WHERE user_id = $1", ada)
+		push(0)
+		f.exec("UPDATE memberships SET role = 'member' WHERE user_id = $1", ada)
+		f.exec("UPDATE workspaces SET deleted_at = 1 WHERE id = $1", f.ws)
+		push(0)
+		f.exec("UPDATE workspaces SET deleted_at = NULL WHERE id = $1", f.ws)
+		f.exec("UPDATE calendars SET owner_user_id = $1 WHERE id = $2", f.owner, calendarID)
+		push(0)
+	})
+}
+
 func TestGithubNoticesArePushedWithALinkToThePullRequestAndCanBeTurnedOff(t *testing.T) {
 	eachBackend(t, func(t *testing.T, database *db.Database) {
 		f := newFixture(t, database)

@@ -13,6 +13,7 @@ import { notificationCopy, notificationTarget } from '../../data/inbox'
 import { keys } from '../../data/keys'
 import * as api from '../../data/orbit'
 import { dueLabel, identifier } from '../../data/tasks'
+import { useTimeZone } from '../../hooks/calendar'
 import { useOrbit } from '../../orbit-context'
 import { useCustomPages, usePages, usePeople, useProjects, useStatuses, useUnreadNotifications } from '../../queries'
 import { alpha, useTheme } from '../../theme'
@@ -30,6 +31,7 @@ function greetingFor(hour: number): string {
 export default function HomeScreen() {
   const { client, user, workspaceId } = useOrbit()
   const { colors } = useTheme()
+  const timeZone = useTimeZone()
   const projects = useProjects()
   const statuses = useStatuses()
   const people = usePeople()
@@ -95,10 +97,10 @@ export default function HomeScreen() {
             const page = pages.data?.find((item) => item.id === notification.page_id)
             const actor = people.find((person) => person.id === notification.actor_user_id)
             return (
-              <CardRow key={notification.id} href={(notificationTarget(notification) ?? '/activity') as Href} last={index === list.length - 1}>
+              <CardRow key={notification.id} href={(notificationTarget(notification, timeZone) ?? '/activity') as Href} last={index === list.length - 1}>
                 <Icon name="directInbox" size={16} color={alpha(colors.mutedForeground, 0.7)} />
                 <Text numberOfLines={1} className="text-[13px] flex-1">
-                  {notificationCopy(notification, page?.title, actor?.name).title}
+                  {notificationCopy(notification, page?.title, actor?.name, timeZone).title}
                 </Text>
                 <Meta>{relativeTime(notification.created_at, now)}</Meta>
               </CardRow>

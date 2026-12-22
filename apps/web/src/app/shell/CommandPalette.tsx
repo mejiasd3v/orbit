@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { cn } from 'cn'
 import { useAppSidebarTheme } from '@/lib/customTheme'
-import { CloseCircle, DocumentText as FileText, Search4 as SearchIcon, Filter, Home2 as Home, Message as MessageSquare, Notification as Bell, People as Users, Setting2 as Settings, ShieldTick as ShieldCheck, Sms as Mail, TaskSquare as SquareCheck, Trash as Trash2 } from 'reicon-react'
+import { Calendar, CloseCircle, DocumentText as FileText, Search4 as SearchIcon, Filter, Home2 as Home, Message as MessageSquare, Notification as Bell, People as Users, Setting2 as Settings, ShieldTick as ShieldCheck, Sms as Mail, TaskSquare as SquareCheck, Trash as Trash2 } from 'reicon-react'
 import type { IconComponent as LucideIcon } from 'reicon-react'
 import type { SearchItem, SearchResults, SearchSection, Suggestion } from '@orbit/api/generated/types.gen'
 import { RobotIcon } from '@/components/common/icons/RobotIcon'
@@ -202,6 +202,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       go({ id: 'nav_docs', icon: FileText, title: 'Go to Docs', to: '/docs', command: 'nav.docs', keywords: 'docs pages wiki documents', area: 'docs' }),
       ...(mailEnabled ? [go({ id: 'nav_mail', icon: Mail, title: 'Go to Mail', to: '/mail', command: 'nav.mail', keywords: 'mail email inbox messages', area: 'mail' })] : []),
       ...(chatEnabled ? [go({ id: 'nav_chat', icon: MessageSquare, title: 'Go to Chat', to: '/chat', command: 'nav.chat', keywords: 'chat messages channels', area: 'chat' })] : []),
+      go({ id: 'nav_calendar', icon: Calendar, title: 'Go to Calendar', to: '/calendar', command: 'nav.calendar', keywords: 'calendar events meetings schedule' }),
       go({ id: 'nav_inbox', icon: Bell, title: 'Go to Activity', to: '/activity', command: 'nav.inbox', keywords: 'activity notifications mentions inbox' }),
       go({ id: 'nav_profile', icon: Users, title: 'Go to Profile', to: '/profile', command: 'nav.profile', keywords: 'profile account password name' }),
       go({ id: 'nav_settings', icon: Settings, title: 'Go to Settings', to: '/settings', command: 'nav.settings', keywords: 'settings preferences' }),

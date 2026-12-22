@@ -15,6 +15,7 @@ These routes use the production API and the database:
 - `/docs` (collaborative pages, trash, Notion import)
 - `/chat` (channels, DMs, threads); `/dm/*` redirects to `/chat`
 - `/activity` (`/inbox` redirects to it), `/profile`, `/settings`, and `/admin`
+- `/calendar` (personal and shared calendars, events, tasks with a deadline)
 - `/mail` (mailboxes, threads, compose, mail domains): the `mail*` packages in `server/internal` receive mail over SMTP, store it and send it. `server/internal/mailer` sends account email (invitations, registration, recovery).
 
 AI: there is no built-in assistant yet. AI clients use tasks and docs, and read chat, through the scoped MCP endpoint (`/mcp`, see `docs/mcp.md`).

@@ -62,3 +62,12 @@ test('a chat report opens the reports page and names the reporter', () => {
   expect(notificationCopy(report, undefined, 'Ada')).toEqual({ title: 'Ada reported a chat message', body: 'Open the reports to see the message.' })
   expect(isMention(report)).toBe(false)
 })
+
+test('an event notice leads to the day of the reader; a whole day is the same everywhere', () => {
+  const reminder = { kind: 'event_reminder', event_id: 'e1', event_starts_at: '2027-01-06T02:00:00Z', event_title: 'Standup', event_all_day: false } as NotificationRecord
+  expect(notificationTarget(reminder, 'America/Los_Angeles')).toBe('/calendar?event=e1&date=2027-01-05')
+  expect(notificationTarget(reminder, 'UTC')).toBe('/calendar?event=e1&date=2027-01-06')
+  expect(notificationTarget({ ...reminder, event_starts_at: '2027-01-06T00:00:00Z', event_all_day: true }, 'America/Los_Angeles')).toBe('/calendar?event=e1&date=2027-01-06')
+  expect(notificationCopy(reminder).title).toBe('Standup')
+  expect(notificationCopy({ ...reminder, kind: 'event_invited' }, undefined, 'Ann').title).toBe('Ann invited you to an event')
+})

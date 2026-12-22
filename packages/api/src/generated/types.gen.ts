@@ -197,7 +197,7 @@ export type ApiTokenRecord = {
  * `mail:read`. The two export scopes are for personal API tokens only, each as the token's only
  * scope (see [`ApiTokenScope::export_mode`]). `webhooks:manage` is for personal tokens only.
  */
-export type ApiTokenScope = 'tasks:read' | 'tasks:write' | 'tasks:import' | 'docs:read' | 'docs:write' | 'chat:read' | 'mail:read' | 'mail:write' | 'workspace:export' | 'workspace:export:personal' | 'webhooks:manage';
+export type ApiTokenScope = 'tasks:read' | 'tasks:write' | 'tasks:import' | 'docs:read' | 'docs:write' | 'chat:read' | 'mail:read' | 'mail:write' | 'calendar:read' | 'calendar:write' | 'workspace:export' | 'workspace:export:personal' | 'webhooks:manage';
 
 export type ApnsDeviceBody = {
     /**
@@ -871,6 +871,120 @@ export type ButtonElement = {
 };
 
 export type ButtonStyle = 'primary' | 'danger';
+
+export type Calendar = {
+    /**
+     * The caller may rename and delete it.
+     */
+    can_manage: boolean;
+    /**
+     * #rrggbb, lower case.
+     */
+    color: string;
+    created_at: string;
+    id: string;
+    name: string;
+    /**
+     * The caller's own calendar, which nobody else sees; false for a shared one.
+     */
+    personal: boolean;
+    updated_at: string;
+};
+
+export type CalendarEvent = {
+    /**
+     * starts_at and ends_at are UTC midnights of days, and the end day is not included.
+     */
+    all_day: boolean;
+    calendar_id: string;
+    /**
+     * The caller may change and delete it.
+     */
+    can_edit: boolean;
+    created_at: string;
+    created_by: string;
+    description: string;
+    ends_at: string;
+    id: string;
+    location: string;
+    /**
+     * The day (YYYY-MM-DD) that names this occurrence of an event that repeats; null for the event itself.
+     */
+    occurrence: string | null;
+    people: Array<CalendarPerson>;
+    /**
+     * Minutes before the start; negative: after midnight of an all-day event; null: none.
+     */
+    reminder_minutes: number | null;
+    repeat: null | CalendarRepeat;
+    starts_at: string;
+    timezone: string;
+    title: string;
+    updated_at: string;
+    version: number;
+};
+
+export type CalendarList = {
+    items: Array<Calendar>;
+};
+
+export type CalendarPerson = {
+    /**
+     * pending, accepted or declined; for an event that repeats, the answer to all of it.
+     */
+    response: string;
+    user_id: string;
+};
+
+export type CalendarRange = {
+    /**
+     * The occurrences that touch the range, by start.
+     */
+    events: Array<CalendarEvent>;
+    /**
+     * The tasks with a deadline in it, of the projects the caller sees; at most 1,000.
+     */
+    tasks: Array<CalendarTask>;
+};
+
+export type CalendarRepeat = {
+    /**
+     * For week: 1 (Monday) to 7. The weekday of the start is always one of them.
+     */
+    days: Array<number>;
+    /**
+     * day, week, month or year. A month without the day has no occurrence.
+     */
+    every: string;
+    /**
+     * 1 to 99: every second week is week with 2.
+     */
+    interval: number;
+    /**
+     * The last day that may have an occurrence, YYYY-MM-DD; null: no end.
+     */
+    until: string | null;
+};
+
+export type CalendarResponseBody = {
+    /**
+     * accepted or declined.
+     */
+    response: string;
+};
+
+export type CalendarTask = {
+    assignee_ids: Array<string>;
+    due_at: string;
+    due_start_at: string | null;
+    id: string;
+    number: number;
+    project_id: string;
+    project_key: string;
+    status_category: string;
+    status_color: string;
+    title: string;
+};
 
 export type CategoryRecord = {
     id: string;
@@ -1711,6 +1825,49 @@ export type CreateAsanaImportBody = {
      * when the import ends.
      */
     token: string;
+};
+
+export type CreateCalendarBody = {
+    /**
+     * #rrggbb.
+     */
+    color: string;
+    /**
+     * 1 to 80 characters.
+     */
+    name: string;
+};
+
+export type CreateCalendarEventBody = {
+    all_day?: boolean | null;
+    /**
+     * Default for a new event: the personal calendar.
+     */
+    calendar_id?: string | null;
+    description?: string | null;
+    ends_at: string;
+    location?: string | null;
+    /**
+     * The members the event is for, up to 100. Replaces all of them; new ones get a notice.
+     */
+    people_ids?: Array<string> | null;
+    /**
+     * Minutes before the start, 0 to 40320; for an all-day event also -1440 to -1 (after its midnight). Absent: unchanged. null: none.
+     */
+    reminder_minutes?: number | null;
+    /**
+     * Absent: unchanged. null: once.
+     */
+    repeat?: null | CalendarRepeat;
+    starts_at: string;
+    /**
+     * The IANA zone whose local time an event that repeats keeps. Default: the caller's own, else UTC.
+     */
+    timezone?: string | null;
+    /**
+     * 1 to 200 characters.
+     */
+    title: string;
 };
 
 export type CreateCustomPageBody = {
@@ -6846,6 +7003,10 @@ export type NotificationPrefs = {
     mentions: boolean;
     task_assigned: boolean;
     thread_replies: boolean;
+    /**
+     * Event invitations and reminders. Missing in a request from an older app: on.
+     */
+    calendar?: boolean;
 };
 
 export type NotificationRecord = {
@@ -6864,6 +7025,10 @@ export type NotificationRecord = {
      */
     comment_id?: string | null;
     created_at: string;
+    event_all_day?: boolean | null;
+    event_id?: string | null;
+    event_starts_at?: string | null;
+    event_title?: string | null;
     /**
      * Who acted on GitHub (their GitHub login; they may have no Orbit account).
      */
@@ -10156,6 +10321,9 @@ export type PublicNotification = {
      */
     comment_id: string | null;
     created_at: string;
+    event_id?: string | null;
+    event_starts_at?: string | null;
+    event_title?: string | null;
     github_actor_login: string | null;
     github_pull_number: number | null;
     /**
@@ -13243,6 +13411,48 @@ export type TwoFactorStatus = {
      * Sign-in asks for an authenticator app code after the password.
      */
     totp_enabled: boolean;
+};
+
+export type UpdateCalendarBody = {
+    color?: string | null;
+    name?: string | null;
+};
+
+export type UpdateCalendarEventBody = {
+    all_day?: boolean | null;
+    /**
+     * Default for a new event: the personal calendar.
+     */
+    calendar_id?: string | null;
+    description?: string | null;
+    ends_at?: string | null;
+    expected_version: number;
+    location?: string | null;
+    /**
+     * Change only this occurrence (its day) of an event that repeats: it becomes an event of its own.
+     */
+    occurrence?: string | null;
+    /**
+     * The members the event is for, up to 100. Replaces all of them; new ones get a notice.
+     */
+    people_ids?: Array<string> | null;
+    /**
+     * Minutes before the start, 0 to 40320; for an all-day event also -1440 to -1 (after its midnight). Absent: unchanged. null: none.
+     */
+    reminder_minutes?: number | null;
+    /**
+     * Absent: unchanged. null: once.
+     */
+    repeat?: null | CalendarRepeat;
+    /**
+     * Without ends_at the event keeps its length.
+     */
+    starts_at?: string | null;
+    /**
+     * The IANA zone whose local time an event that repeats keeps. Default: the caller's own, else UTC.
+     */
+    timezone?: string | null;
+    title?: string | null;
 };
 
 export type UpdateDatabasePropertyBody = {
@@ -37471,6 +37681,624 @@ export type BillingPortalResponses = {
 };
 
 export type BillingPortalResponse = BillingPortalResponses[keyof BillingPortalResponses];
+
+export type GetCalendarData = {
+    body?: never;
+    headers?: {
+        /**
+         * Frontend contract identifier. Unsupported values return contract_mismatch; current value: orbit-api-v1.
+         */
+        'X-Orbit-Contract'?: string;
+    };
+    path: {
+        workspace_id: string;
+    };
+    query: {
+        from: string;
+        /**
+         * At most 100 days after from.
+         */
+        to: string;
+    };
+    url: '/api/v1/workspaces/{workspace_id}/calendar';
+};
+
+export type GetCalendarErrors = {
+    /**
+     * invalid_proxy_headers
+     */
+    400: TaskProblem;
+    /**
+     * authentication_required
+     */
+    401: TaskProblem;
+    /**
+     * calendar_not_found
+     */
+    404: TaskProblem;
+    /**
+     * contract_mismatch
+     */
+    409: TaskProblem;
+    /**
+     * request_too_large
+     */
+    413: TaskProblem;
+    /**
+     * validation_failed
+     */
+    422: TaskProblem;
+    /**
+     * internal_error
+     */
+    500: TaskProblem;
+    /**
+     * internal_error or another documented stable code
+     */
+    default: TaskProblem;
+};
+
+export type GetCalendarError = GetCalendarErrors[keyof GetCalendarErrors];
+
+export type GetCalendarResponses = {
+    200: CalendarRange;
+};
+
+export type GetCalendarResponse = GetCalendarResponses[keyof GetCalendarResponses];
+
+export type CreateCalendarEventData = {
+    body: CreateCalendarEventBody;
+    headers?: {
+        /**
+         * Frontend contract identifier. Unsupported values return contract_mismatch; current value: orbit-api-v1.
+         */
+        'X-Orbit-Contract'?: string;
+    };
+    path: {
+        workspace_id: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspace_id}/calendar-events';
+};
+
+export type CreateCalendarEventErrors = {
+    /**
+     * invalid_proxy_headers, invalid_request
+     */
+    400: TaskProblem;
+    /**
+     * authentication_required
+     */
+    401: TaskProblem;
+    /**
+     * origin_forbidden, calendar_forbidden
+     */
+    403: TaskProblem;
+    /**
+     * calendar_not_found
+     */
+    404: TaskProblem;
+    /**
+     * contract_mismatch
+     */
+    409: TaskProblem;
+    /**
+     * request_too_large
+     */
+    413: TaskProblem;
+    /**
+     * validation_failed
+     */
+    422: TaskProblem;
+    /**
+     * internal_error
+     */
+    500: TaskProblem;
+    /**
+     * internal_error or another documented stable code
+     */
+    default: TaskProblem;
+};
+
+export type CreateCalendarEventError = CreateCalendarEventErrors[keyof CreateCalendarEventErrors];
+
+export type CreateCalendarEventResponses = {
+    201: CalendarEvent;
+};
+
+export type CreateCalendarEventResponse = CreateCalendarEventResponses[keyof CreateCalendarEventResponses];
+
+export type DeleteCalendarEventData = {
+    body?: never;
+    headers?: {
+        /**
+         * Frontend contract identifier. Unsupported values return contract_mismatch; current value: orbit-api-v1.
+         */
+        'X-Orbit-Contract'?: string;
+    };
+    path: {
+        workspace_id: string;
+        event_id: string;
+    };
+    query: {
+        expected_version: number;
+        /**
+         * Only this occurrence (its day).
+         */
+        occurrence?: string;
+    };
+    url: '/api/v1/workspaces/{workspace_id}/calendar-events/{event_id}';
+};
+
+export type DeleteCalendarEventErrors = {
+    /**
+     * invalid_proxy_headers, invalid_request
+     */
+    400: TaskProblem;
+    /**
+     * authentication_required
+     */
+    401: TaskProblem;
+    /**
+     * origin_forbidden, calendar_forbidden
+     */
+    403: TaskProblem;
+    /**
+     * calendar_not_found
+     */
+    404: TaskProblem;
+    /**
+     * contract_mismatch, conflict, teamspace_not_empty
+     */
+    409: TaskProblem;
+    /**
+     * request_too_large
+     */
+    413: TaskProblem;
+    /**
+     * last_teamspace
+     */
+    422: TaskProblem;
+    /**
+     * internal_error
+     */
+    500: TaskProblem;
+    /**
+     * internal_error or another documented stable code
+     */
+    default: TaskProblem;
+};
+
+export type DeleteCalendarEventError = DeleteCalendarEventErrors[keyof DeleteCalendarEventErrors];
+
+export type DeleteCalendarEventResponses = {
+    204: void;
+};
+
+export type DeleteCalendarEventResponse = DeleteCalendarEventResponses[keyof DeleteCalendarEventResponses];
+
+export type GetCalendarEventData = {
+    body?: never;
+    headers?: {
+        /**
+         * Frontend contract identifier. Unsupported values return contract_mismatch; current value: orbit-api-v1.
+         */
+        'X-Orbit-Contract'?: string;
+    };
+    path: {
+        workspace_id: string;
+        event_id: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspace_id}/calendar-events/{event_id}';
+};
+
+export type GetCalendarEventErrors = {
+    /**
+     * invalid_proxy_headers
+     */
+    400: TaskProblem;
+    /**
+     * authentication_required
+     */
+    401: TaskProblem;
+    /**
+     * calendar_not_found
+     */
+    404: TaskProblem;
+    /**
+     * contract_mismatch
+     */
+    409: TaskProblem;
+    /**
+     * request_too_large
+     */
+    413: TaskProblem;
+    /**
+     * internal_error
+     */
+    500: TaskProblem;
+    /**
+     * internal_error or another documented stable code
+     */
+    default: TaskProblem;
+};
+
+export type GetCalendarEventError = GetCalendarEventErrors[keyof GetCalendarEventErrors];
+
+export type GetCalendarEventResponses = {
+    200: CalendarEvent;
+};
+
+export type GetCalendarEventResponse = GetCalendarEventResponses[keyof GetCalendarEventResponses];
+
+export type UpdateCalendarEventData = {
+    body: UpdateCalendarEventBody;
+    headers?: {
+        /**
+         * Frontend contract identifier. Unsupported values return contract_mismatch; current value: orbit-api-v1.
+         */
+        'X-Orbit-Contract'?: string;
+    };
+    path: {
+        workspace_id: string;
+        event_id: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspace_id}/calendar-events/{event_id}';
+};
+
+export type UpdateCalendarEventErrors = {
+    /**
+     * invalid_proxy_headers, invalid_request
+     */
+    400: TaskProblem;
+    /**
+     * authentication_required
+     */
+    401: TaskProblem;
+    /**
+     * origin_forbidden, calendar_forbidden
+     */
+    403: TaskProblem;
+    /**
+     * calendar_not_found
+     */
+    404: TaskProblem;
+    /**
+     * contract_mismatch, conflict
+     */
+    409: TaskProblem;
+    /**
+     * request_too_large
+     */
+    413: TaskProblem;
+    /**
+     * validation_failed
+     */
+    422: TaskProblem;
+    /**
+     * internal_error
+     */
+    500: TaskProblem;
+    /**
+     * internal_error or another documented stable code
+     */
+    default: TaskProblem;
+};
+
+export type UpdateCalendarEventError = UpdateCalendarEventErrors[keyof UpdateCalendarEventErrors];
+
+export type UpdateCalendarEventResponses = {
+    200: CalendarEvent;
+};
+
+export type UpdateCalendarEventResponse = UpdateCalendarEventResponses[keyof UpdateCalendarEventResponses];
+
+export type RespondToCalendarEventData = {
+    body: CalendarResponseBody;
+    headers?: {
+        /**
+         * Frontend contract identifier. Unsupported values return contract_mismatch; current value: orbit-api-v1.
+         */
+        'X-Orbit-Contract'?: string;
+    };
+    path: {
+        workspace_id: string;
+        event_id: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspace_id}/calendar-events/{event_id}/response';
+};
+
+export type RespondToCalendarEventErrors = {
+    /**
+     * invalid_proxy_headers, invalid_request
+     */
+    400: TaskProblem;
+    /**
+     * authentication_required
+     */
+    401: TaskProblem;
+    /**
+     * origin_forbidden, calendar_forbidden
+     */
+    403: TaskProblem;
+    /**
+     * calendar_not_found
+     */
+    404: TaskProblem;
+    /**
+     * contract_mismatch
+     */
+    409: TaskProblem;
+    /**
+     * request_too_large
+     */
+    413: TaskProblem;
+    /**
+     * validation_failed
+     */
+    422: TaskProblem;
+    /**
+     * internal_error
+     */
+    500: TaskProblem;
+    /**
+     * internal_error or another documented stable code
+     */
+    default: TaskProblem;
+};
+
+export type RespondToCalendarEventError = RespondToCalendarEventErrors[keyof RespondToCalendarEventErrors];
+
+export type RespondToCalendarEventResponses = {
+    200: CalendarEvent;
+};
+
+export type RespondToCalendarEventResponse = RespondToCalendarEventResponses[keyof RespondToCalendarEventResponses];
+
+export type ListCalendarsData = {
+    body?: never;
+    headers?: {
+        /**
+         * Frontend contract identifier. Unsupported values return contract_mismatch; current value: orbit-api-v1.
+         */
+        'X-Orbit-Contract'?: string;
+    };
+    path: {
+        workspace_id: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspace_id}/calendars';
+};
+
+export type ListCalendarsErrors = {
+    /**
+     * invalid_proxy_headers
+     */
+    400: TaskProblem;
+    /**
+     * authentication_required
+     */
+    401: TaskProblem;
+    /**
+     * calendar_not_found
+     */
+    404: TaskProblem;
+    /**
+     * contract_mismatch
+     */
+    409: TaskProblem;
+    /**
+     * request_too_large
+     */
+    413: TaskProblem;
+    /**
+     * internal_error
+     */
+    500: TaskProblem;
+    /**
+     * internal_error or another documented stable code
+     */
+    default: TaskProblem;
+};
+
+export type ListCalendarsError = ListCalendarsErrors[keyof ListCalendarsErrors];
+
+export type ListCalendarsResponses = {
+    200: CalendarList;
+};
+
+export type ListCalendarsResponse = ListCalendarsResponses[keyof ListCalendarsResponses];
+
+export type CreateCalendarData = {
+    body: CreateCalendarBody;
+    headers?: {
+        /**
+         * Frontend contract identifier. Unsupported values return contract_mismatch; current value: orbit-api-v1.
+         */
+        'X-Orbit-Contract'?: string;
+    };
+    path: {
+        workspace_id: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspace_id}/calendars';
+};
+
+export type CreateCalendarErrors = {
+    /**
+     * invalid_proxy_headers, invalid_request
+     */
+    400: TaskProblem;
+    /**
+     * authentication_required
+     */
+    401: TaskProblem;
+    /**
+     * origin_forbidden, calendar_forbidden
+     */
+    403: TaskProblem;
+    /**
+     * calendar_not_found
+     */
+    404: TaskProblem;
+    /**
+     * contract_mismatch
+     */
+    409: TaskProblem;
+    /**
+     * request_too_large
+     */
+    413: TaskProblem;
+    /**
+     * validation_failed
+     */
+    422: TaskProblem;
+    /**
+     * internal_error
+     */
+    500: TaskProblem;
+    /**
+     * internal_error or another documented stable code
+     */
+    default: TaskProblem;
+};
+
+export type CreateCalendarError = CreateCalendarErrors[keyof CreateCalendarErrors];
+
+export type CreateCalendarResponses = {
+    201: Calendar;
+};
+
+export type CreateCalendarResponse = CreateCalendarResponses[keyof CreateCalendarResponses];
+
+export type DeleteCalendarData = {
+    body?: never;
+    headers?: {
+        /**
+         * Frontend contract identifier. Unsupported values return contract_mismatch; current value: orbit-api-v1.
+         */
+        'X-Orbit-Contract'?: string;
+    };
+    path: {
+        workspace_id: string;
+        calendar_id: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspace_id}/calendars/{calendar_id}';
+};
+
+export type DeleteCalendarErrors = {
+    /**
+     * invalid_proxy_headers, invalid_request
+     */
+    400: TaskProblem;
+    /**
+     * authentication_required
+     */
+    401: TaskProblem;
+    /**
+     * origin_forbidden, calendar_forbidden
+     */
+    403: TaskProblem;
+    /**
+     * calendar_not_found
+     */
+    404: TaskProblem;
+    /**
+     * contract_mismatch, conflict, teamspace_not_empty
+     */
+    409: TaskProblem;
+    /**
+     * request_too_large
+     */
+    413: TaskProblem;
+    /**
+     * last_teamspace
+     */
+    422: TaskProblem;
+    /**
+     * internal_error
+     */
+    500: TaskProblem;
+    /**
+     * internal_error or another documented stable code
+     */
+    default: TaskProblem;
+};
+
+export type DeleteCalendarError = DeleteCalendarErrors[keyof DeleteCalendarErrors];
+
+export type DeleteCalendarResponses = {
+    204: void;
+};
+
+export type DeleteCalendarResponse = DeleteCalendarResponses[keyof DeleteCalendarResponses];
+
+export type UpdateCalendarData = {
+    body: UpdateCalendarBody;
+    headers?: {
+        /**
+         * Frontend contract identifier. Unsupported values return contract_mismatch; current value: orbit-api-v1.
+         */
+        'X-Orbit-Contract'?: string;
+    };
+    path: {
+        workspace_id: string;
+        calendar_id: string;
+    };
+    query?: never;
+    url: '/api/v1/workspaces/{workspace_id}/calendars/{calendar_id}';
+};
+
+export type UpdateCalendarErrors = {
+    /**
+     * invalid_proxy_headers, invalid_request
+     */
+    400: TaskProblem;
+    /**
+     * authentication_required
+     */
+    401: TaskProblem;
+    /**
+     * origin_forbidden, calendar_forbidden
+     */
+    403: TaskProblem;
+    /**
+     * calendar_not_found
+     */
+    404: TaskProblem;
+    /**
+     * contract_mismatch, conflict
+     */
+    409: TaskProblem;
+    /**
+     * request_too_large
+     */
+    413: TaskProblem;
+    /**
+     * validation_failed
+     */
+    422: TaskProblem;
+    /**
+     * internal_error
+     */
+    500: TaskProblem;
+    /**
+     * internal_error or another documented stable code
+     */
+    default: TaskProblem;
+};
+
+export type UpdateCalendarError = UpdateCalendarErrors[keyof UpdateCalendarErrors];
+
+export type UpdateCalendarResponses = {
+    200: Calendar;
+};
+
+export type UpdateCalendarResponse = UpdateCalendarResponses[keyof UpdateCalendarResponses];
 
 export type ListChatCategoriesData = {
     body?: never;

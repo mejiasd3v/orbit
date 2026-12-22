@@ -38,7 +38,7 @@ export function useOpenDrawer() {
 }
 
 /** The tab roots: a pushed screen keeps its own gestures. */
-const SWIPE_ROOTS = new Set(['/', '/tasks', '/docs', '/chat', '/settings', '/activity'])
+const SWIPE_ROOTS = new Set(['/', '/tasks', '/docs', '/chat', '/settings', '/activity', '/calendar'])
 /** A swipe opens the drawer only when it starts this close to the right edge. */
 const EDGE = 24
 
@@ -297,6 +297,7 @@ function DrawerPanel({ mounted, width, onClose }: { mounted: boolean; width: num
               <NavRow link={{ label: 'Docs', icon: 'docs', href: '/docs', active: pathname.startsWith('/docs') }} onPress={() => go('/docs')} />
               <NavRow link={{ label: 'Chat', icon: 'chat', href: '/chat', active: pathname.startsWith('/chat'), badge: chatBadge.count, dot: chatBadge.unread }} onPress={() => go('/chat')} />
               {mailEnabled ? <NavRow link={{ label: 'Mail', icon: 'mail', href: '/mail', active: pathname.startsWith('/mail'), badge: mailBadge, beta: cloud }} onPress={() => go('/mail')} /> : null}
+              <NavRow link={{ label: 'Calendar', icon: 'calendar', href: '/calendar', active: pathname === '/calendar' }} onPress={() => go('/calendar')} />
               <Section label="Manage" />
               <NavRow link={{ label: 'Settings', icon: 'settings', href: '/settings', active: onSettings && !onAdmin }} onPress={() => setOpenedArea('workspace')} />
               {user.installation_admin ? (
@@ -399,6 +400,7 @@ function mailHref(params: { tab?: MailTab; mailbox?: string; label?: string }): 
  */
 function MailArea({ onList, onBack, go }: { onList: boolean; onBack: () => void; go: (href: Href) => void }) {
   const params = useGlobalSearchParams<{ tab?: string; mailbox?: string; label?: string }>()
+  const pathname = usePathname()
   const tab = parseTab(params.tab)
   const me = useMailMe()
   const counts = useMailCounts()

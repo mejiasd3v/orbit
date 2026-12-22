@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { pullPath, type PullRef } from '@orbit/api/github'
+import { localDay } from '@orbit/database/dates'
 import { apiClient } from '@/api/client'
 import { queryKeys } from '@/api/queryKeys'
 import {
@@ -9,6 +10,7 @@ import {
 } from '@orbit/api/generated/sdk.gen'
 import type { NotificationRecord } from '@orbit/api/generated/types.gen'
 import { fetchAllPages } from '@/api/pagination'
+import { currentTimeZone } from '@/features/profile/profileLib'
 import { taskPath } from '@/lib/taskLinks'
 import type { StatusCategory } from '@/features/tasks/api/models'
 
@@ -136,11 +138,17 @@ export function notificationPull(notification: NotificationRecord): PullRef | nu
   return owner && repo && notification.github_pull_number ? { owner, repo, number: notification.github_pull_number } : null
 }
 
-/** Where a notification leads: the task, the page with the comment thread open, the page at the mention, the chat message, or the import. */
-export function notificationTarget(notification: NotificationRecord): string | null {
+const deviceTimeZone = () => currentTimeZone() ?? 'UTC'
+
+/** Where a notification leads: the task, the page with the comment thread open, the page at the mention, the chat message, the import or the event. `timeZone` is the reader's: the day of an event with a time depends on it. */
+export function notificationTarget(notification: NotificationRecord, timeZone = deviceTimeZone()): string | null {
   if (notification.kind.startsWith('github_')) {
     const [owner, repo] = (notification.github_repository ?? '').split('/')
     return owner && repo && notification.github_pull_number ? pullPath({ owner, repo, number: notification.github_pull_number }) : null
+  }
+  if (notification.event_id) {
+    const start = notification.event_starts_at
+    return `/calendar?event=${notification.event_id}${start ? `&date=${localDay(Date.parse(start), notification.event_all_day ? 'UTC' : timeZone)}` : ''}`
   }
   if (notification.kind === 'chat_reported') return '/settings/reports'
   if (notification.kind === 'import_finished') {
@@ -166,7 +174,7 @@ export function notificationTarget(notification: NotificationRecord): string | n
 /** The second line of a notice: the Orbit actor and the body. Imports are the user's own, and a GitHub notice names
  *  the GitHub account in its title (it may have no Orbit account), so those show the body alone. */
 export function notificationLine(notification: NotificationRecord, body: string, actorName: string | undefined): string {
-  if (!actorName || notification.import_id || notification.kind.startsWith('github_')) return body
+  if (!actorName || notification.import_id || notification.kind === 'event_reminder' || notification.kind.startsWith('github_')) return body
   return `${actorName} · ${body}`
 }
 
@@ -184,7 +192,7 @@ export function isMention(notification: NotificationRecord): boolean {
   )
 }
 
-export function notificationCopy(notification: NotificationRecord, pageTitle?: string, actorName?: string): { title: string; body: string } {
+export function notificationCopy(notification: NotificationRecord, pageTitle?: string, actorName?: string, timeZone = deviceTimeZone()): { title: string; body: string } {
   if (notification.kind.startsWith('github_')) {
     // the GitHub login: who acted may have no Orbit account
     const who = notification.github_actor_login ?? 'Someone'
@@ -194,6 +202,13 @@ export function notificationCopy(notification: NotificationRecord, pageTitle?: s
     if (notification.github_review_state === 'approved') return { title: `${who} approved your pull request`, body }
     if (notification.github_review_state === 'changes_requested') return { title: `${who} requested changes`, body }
     return { title: `${who} commented on your pull request`, body }
+  }
+  if (notification.event_id) {
+    const title = notification.event_title ?? 'an event'
+    const start = notification.event_starts_at ?? notification.created_at
+    // the days of an all-day event are UTC days
+    const when = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric', ...(notification.event_all_day ? { timeZone: 'UTC' } : { timeZone, hour: 'numeric', minute: '2-digit' }) }).format(new Date(start))
+    return notification.kind === 'event_reminder' ? { title, body: `Starts ${when}` } : { title: `${actorName ?? 'Someone'} invited you to an event`, body: `${title}, ${when}` }
   }
   if (notification.kind === 'import_finished') {
     const name = IMPORTS[notification.import_source ?? '']?.name ?? 'An'

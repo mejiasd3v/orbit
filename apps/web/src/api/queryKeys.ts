@@ -55,6 +55,9 @@ export const queryKeys = {
   roles: (workspaceId: string) => [...workspace(workspaceId), 'roles'] as const,
   /** Permissions members hold directly in single projects, such as a project's creator. */
   projectGrants: (workspaceId: string) => [...workspace(workspaceId), 'project-grants'] as const,
+  /** What the calendar shows (each range) and its single events. */
+  calendar: (workspaceId: string) => [...workspace(workspaceId), 'calendar'] as const,
+  calendars: (workspaceId: string) => [...workspace(workspaceId), 'calendars'] as const,
   apiTokens: (workspaceId: string) => [...workspace(workspaceId), 'api-tokens'] as const,
   /** Outgoing webhook subscriptions; each one's deliveries sit under it. */
   webhooks: (workspaceId: string) => [...workspace(workspaceId), 'webhooks'] as const,

@@ -22,7 +22,7 @@ const consentClient = createApiClient()
 type Pick = { selected: string[]; all: boolean }
 const NO_PICK: Pick = { selected: [], all: false }
 
-type Scope = 'tasks:write' | 'docs:read' | 'docs:write' | 'chat:read' | 'mail:read' | 'mail:write'
+type Scope = 'tasks:write' | 'docs:read' | 'docs:write' | 'chat:read' | 'mail:read' | 'mail:write' | 'calendar:read' | 'calendar:write'
 
 // Task read access comes with every grant, and chat has no write scope.
 const RESOURCES: ScopeResource<Scope>[] = [
@@ -30,6 +30,7 @@ const RESOURCES: ScopeResource<Scope>[] = [
   { name: 'Docs', hint: 'Including private docs', read: 'docs:read', write: 'docs:write' },
   { name: 'Chat', hint: 'Including private channels and direct messages', read: 'chat:read' },
   { name: 'Mail', hint: 'Your mailboxes and drafts. Write includes sending mail.', read: 'mail:read', write: 'mail:write' },
+  { name: 'Calendar', hint: 'Your calendar and the shared ones', read: 'calendar:read', write: 'calendar:write' },
 ]
 
 export function OAuthConsentPage() {

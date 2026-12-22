@@ -142,7 +142,7 @@ function VacationFields({ mailboxId, mailboxName, saved, onNotice }: { mailboxId
 }
 
 /** `2026-11-20T09:00` (a time in the mailbox's zone) as a `Date` with that wall clock, for the system picker. */
-function wallClock(value: string): Date | null {
+export function wallClock(value: string): Date | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value)
   if (!match) return null
   const [, year, month, day, hours, minutes] = match.map(Number) as [number, number, number, number, number, number]
@@ -150,7 +150,7 @@ function wallClock(value: string): Date | null {
 }
 
 const pad = (value: number) => String(value).padStart(2, '0')
-const inputValue = (at: Date) => `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}T${pad(at.getHours())}:${pad(at.getMinutes())}`
+export const inputValue = (at: Date) => `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}T${pad(at.getHours())}:${pad(at.getMinutes())}`
 
 /** The web's `datetime-local` input: the time (or `empty`), Clear, and the system picker under it. */
 function VacationTimeField({ label, help, empty, value, min, onChange }: { label: string; help: string; empty: string; value: string; min?: string; onChange: (value: string) => void }) {

@@ -70,6 +70,8 @@ export function useLiveUpdates() {
           invalidate(chatResyncKeys(workspaceId))
           void queryClient.invalidateQueries({ queryKey: mailKeys.all(workspaceId) })
         }
+        // a notice that is no change of the workspace (a chat mention, a calendar reminder)
+        if (frame.type === 'event' && frame.topic === 'inbox') invalidate([keys.notifications(workspaceId)])
         // mail has its own topic, as on the web: the changed thread, the lists, the counts and the send views
         if (frame.type === 'event' && frame.topic === 'mail') {
           for (const queryKey of mailEventKeys(frame.event, workspaceId)) void queryClient.invalidateQueries({ queryKey })

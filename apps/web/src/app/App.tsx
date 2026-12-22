@@ -67,6 +67,7 @@ import { MailPage } from '@/features/mail/pages/MailPage'
 import { WebhooksPage } from '@/features/settings/pages/WebhooksPage'
 import { CustomPagesPage } from '@/features/settings/pages/CustomPagesPage'
 import { CustomPageView } from '@/features/pages/CustomPageView'
+import { CalendarPage } from '@/features/calendar/pages/CalendarPage'
 import { MailGate } from '@/features/mail/MailGate'
 import { FileStoragePage } from '@/features/settings/pages/FileStoragePage'
 import { ProfilePage } from '@/features/profile/pages/ProfilePage'
@@ -151,6 +152,7 @@ export default function App() {
                 <Route path="docs/import/:importId?" element={<DocsPage view="import" />} />
                 <Route path="docs/:pageId/form/:viewId" element={<DocsPage view="form" />} />
                 <Route path="docs/:pageId?" element={<DocsPage />} />
+                <Route path="calendar" element={<CalendarPage />} />
                 <Route path="mail/*" element={<MailGate fallback="/"><MailPage /></MailGate>} />
                 {chatEnabled ? (
                   <>

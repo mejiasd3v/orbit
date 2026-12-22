@@ -46,6 +46,7 @@ export default function TabsLayout() {
         <Tabs.Screen name="settings" />
         {/* reached from the drawer, like the web's Activity: no dock item */}
         <Tabs.Screen name="activity" />
+        <Tabs.Screen name="calendar" />
       </Tabs>
       {/* Home does not show for a moment before the app moves to the saved start page; the tabs stay mounted for the move */}
       {choosingStart && <View className="absolute inset-0 bg-background" />}

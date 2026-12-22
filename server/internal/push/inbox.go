@@ -7,18 +7,22 @@ import (
 	"time"
 
 	"github.com/coollabsio/orbit/server/internal/access"
+	"github.com/coollabsio/orbit/server/internal/calendar"
 	"github.com/coollabsio/orbit/server/internal/platform/id"
 	"github.com/coollabsio/orbit/server/internal/platform/timestamp"
 )
 
 type inboxRow struct {
 	id, recipient, kind, actorID   string
+	workspaceID                    string
 	avatarUpdatedAt                *int64
 	actor                          string
 	taskTitle, pageTitle           *string
 	githubRepository               *string
 	githubPullNumber               *int64
 	githubActorLogin, githubReview *string
+	eventID, eventTitle, eventZone *string
+	eventStartsAt, eventAllDay     *int64
 	visible                        int64
 }
 
@@ -26,18 +30,24 @@ type inboxRow struct {
 // there were. Chat mentions are marked only: ChatMessage did them.
 func (s *Service) PushInbox(ctx context.Context) (int, error) {
 	pool := s.database.Pool()
-	// A task notification whose recipient no longer sees the project is claimed and dropped.
+	// A notification whose recipient no longer sees the task's project or the event is claimed and dropped.
 	rows, err := pool.QueryContext(ctx, "SELECT notifications.id, notifications.recipient_user_id, notifications.kind, "+
-		"notifications.actor_user_id, user_avatars.updated_at AS avatar_updated_at, "+
+		"notifications.actor_user_id, notifications.workspace_id, user_avatars.updated_at AS avatar_updated_at, "+
 		"users.display_name AS actor, tasks.title AS task_title, pages.title AS page_title, "+
 		"notifications.github_repository, notifications.github_pull_number, notifications.github_actor_login, "+
 		"notifications.github_review_state, "+
-		"CASE WHEN notifications.task_id IS NULL OR "+
-		access.UserSeesProjectSQL("tasks.project_id", "notifications.recipient_user_id")+" THEN 1 ELSE 0 END AS visible "+
+		// The time as the recipient reads it: in their own zone, else the event's.
+		"calendar_events.id, calendar_events.title, COALESCE(recipient.timezone, calendar_events.timezone), "+
+		"notifications.event_starts_at, calendar_events.all_day, "+
+		"CASE WHEN (notifications.task_id IS NULL OR "+
+		access.UserSeesProjectSQL("tasks.project_id", "notifications.recipient_user_id")+") AND "+
+		calendar.NoticeVisibleSQL+" THEN 1 ELSE 0 END AS visible "+
 		"FROM notifications JOIN users ON users.id = notifications.actor_user_id "+
 		"LEFT JOIN user_avatars ON user_avatars.user_id = users.id "+
 		"LEFT JOIN tasks ON tasks.id = notifications.task_id "+
 		"LEFT JOIN pages ON pages.id = notifications.page_id "+
+		"LEFT JOIN calendar_events ON calendar_events.id = notifications.event_id "+
+		"LEFT JOIN users AS recipient ON recipient.id = notifications.recipient_user_id "+
 		"WHERE notifications.pushed_at IS NULL ORDER BY notifications.id LIMIT 100")
 	if err != nil {
 		return 0, err
@@ -45,8 +55,9 @@ func (s *Service) PushInbox(ctx context.Context) (int, error) {
 	var batch []inboxRow
 	for rows.Next() {
 		var r inboxRow
-		if err := rows.Scan(&r.id, &r.recipient, &r.kind, &r.actorID, &r.avatarUpdatedAt, &r.actor, &r.taskTitle,
+		if err := rows.Scan(&r.id, &r.recipient, &r.kind, &r.actorID, &r.workspaceID, &r.avatarUpdatedAt, &r.actor, &r.taskTitle,
 			&r.pageTitle, &r.githubRepository, &r.githubPullNumber, &r.githubActorLogin, &r.githubReview,
+			&r.eventID, &r.eventTitle, &r.eventZone, &r.eventStartsAt, &r.eventAllDay,
 			&r.visible); err != nil {
 			rows.Close()
 			return 0, err
@@ -85,6 +96,27 @@ func (s *Service) PushInbox(ctx context.Context) (int, error) {
 		}
 	}
 	return len(batch), nil
+}
+
+// eventStart is the start of a calendar notice in the zone its recipient reads. An all-day event has UTC days.
+func eventStart(r inboxRow) time.Time {
+	var start time.Time
+	if r.eventStartsAt != nil {
+		start = time.UnixMilli(*r.eventStartsAt).UTC()
+	}
+	if r.eventZone != nil && (r.eventAllDay == nil || *r.eventAllDay == 0) {
+		if zone, err := time.LoadLocation(*r.eventZone); err == nil {
+			return start.In(zone)
+		}
+	}
+	return start
+}
+
+func eventTime(r inboxRow) string {
+	if r.eventAllDay != nil && *r.eventAllDay != 0 {
+		return eventStart(r).Format("Mon 2 Jan")
+	}
+	return eventStart(r).Format("Mon 2 Jan, 15:04")
 }
 
 // inboxNotice is what an inbox notification shows; ok is false for a kind that is not pushed (chat mentions).
@@ -133,10 +165,17 @@ func inboxNotice(r inboxRow) (Kind, Notice, bool) {
 			number = *r.githubPullNumber
 		}
 		kind, body = Github, fmt.Sprintf("%s#%d", text(r.githubRepository), number)
+	case "event_invited":
+		kind, title, body = Calendar, r.actor+" invited you to an event", text(r.eventTitle)+", "+eventTime(r)
+	case "event_reminder":
+		kind, title, body = Calendar, text(r.eventTitle), eventTime(r)
 	default:
 		return "", Notice{}, false
 	}
 	url := "/activity"
+	if r.eventID != nil {
+		url = "/calendar?event=" + *r.eventID + "&date=" + eventStart(r).Format("2006-01-02") + "&workspace=" + r.workspaceID
+	}
 	if r.githubRepository != nil && r.githubPullNumber != nil {
 		url = fmt.Sprintf("/tasks/pulls/%s/%d", *r.githubRepository, *r.githubPullNumber)
 	}

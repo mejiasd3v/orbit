@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 
-import { pushRoute, pushUrl, pushUserId } from './push-route'
+import { pushRoute, pushUrl, pushUserId, pushWorkspace } from './push-route'
 
 test('maps the paths the server sends to app routes', () => {
   expect(pushRoute('/chat/c1')).toBe('/chat/c1')
@@ -60,4 +60,13 @@ test('maps mail threads and folders', () => {
   expect(pushRoute('/mail/m1/inbox/t/th2')).toBe('/mail/th2')
   expect(pushRoute('/mail/search/t/th3?q=from%3Aana')).toBe('/mail/th3')
   expect(pushRoute('/mail/archive')).toBe('/mail?tab=archive')
+})
+
+test('calendar notices open the day and the event', () => {
+  expect(pushRoute('/calendar?event=e1&date=2027-01-05')).toBe('/calendar?event=e1&date=2027-01-05')
+  expect(pushRoute('https://orbit.test/calendar?date=2027-01-05')).toBe('/calendar?date=2027-01-05')
+  expect(pushRoute('/calendar?event=e1&date=soon')).toBe('/calendar?event=e1')
+  expect(pushRoute('/calendar')).toBe('/calendar')
+  expect(pushRoute('/calendar?event=e1&date=2027-01-05&workspace=w1')).toBe('/calendar?event=e1&date=2027-01-05')
+  expect([pushWorkspace('/calendar?event=e1&date=2027-01-05&workspace=w1'), pushWorkspace('/activity')]).toEqual(['w1', null])
 })

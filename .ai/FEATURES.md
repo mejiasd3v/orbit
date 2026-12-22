@@ -710,6 +710,30 @@ Not supported yet: video and audio blocks, offline storage of co-edited content 
 tab while disconnected), presence dots in the page tree, teamspace membership or per-page sharing, comment reactions, templates, export and ZIP import. The production CSP allows external https images (`img-src 'self' data: blob: https:`), so external image
 blocks and cover URLs load; the image host then sees the viewer's IP. Plain http images stay blocked.
 
+## Calendar
+
+Core files: server `internal/calendar` (`store.go` calendars and access, `events.go`, `repeat.go` occurrences,
+`reminders.go`), MCP `tools_calendar.go` (scopes `calendar:read`, `calendar:write`); web `features/calendar/`
+(`pages/CalendarPage.tsx`, `calendarLib.ts`, `components/`). Migration `20261222150007_calendar`.
+
+- `/calendar?view=day|week|month&date=&event=` (sidebar, `g l`, ⌘K). The view and the filter stay in this browser.
+- Each member has one personal calendar (made on the first read), which only they see. Shared calendars are for all
+  members: everybody adds and changes events; its maker, owners and admins rename and delete it. Guests have no calendar.
+- An event has a time or whole days, a place, a description, a zone, people, a repeat and a reminder. Its people
+  see it wherever it is, get an Activity notice (`event_invited`) and answer it; only who may edit the calendar changes it.
+- Whole days are UTC midnights with an end that is not included, and show on the same days in every zone.
+- Repeats (`day`, `week` with weekdays, `month`, `year`, an interval, a last day) keep the local time of the event's zone.
+  Occurrences are computed, not stored; a day names one. Changing one occurrence adds its day to `calendar_event_skips`
+  and makes an event of its own.
+- Reminders: `calendar_events.remind_at` is the next one; a loop on every server adds an `event_reminder` notice, once for
+  each person, which the inbox pushes. One over an hour late is dropped. Push has its own setting (`calendar`).
+- `GET /calendar` (at most 100 days) also gives the tasks with a deadline the reader sees.
+- Every write records an audit row, so open calendars refresh through the workspace events.
+- Mobile (`apps/mobile/src/app/(tabs)/calendar.tsx`, from the drawer): an agenda of one month in place of the grids, with the
+  same details, form, answers and notices. It has no **Last day** field, and its task filter is mine, all or none.
+- Not there: sync with Google, Microsoft or CalDAV, invitations by mail to people outside the workspace, the free times of
+  other members, links to tasks and docs, dragging events, the public REST API, search, and the workspace export.
+
 ## Mail
 
 Core files: server `internal/mail` (SMTP, SPF/DKIM/DMARC, MIME, HTML sanitizing),
@@ -882,8 +906,8 @@ turns its routes, navigation and shortcuts off.
 
 - Inbox can mark individual/all notifications read and links to resources (tasks; docs comment mentions open the page
   with the thread; page body mentions open the page at the mentioned block).
-- Inbox and Profile remain mock-backed.
-- Profile edits the current mock user's name, email, and title.
+- Inbox (`/activity`) and Profile use the API (`features/inbox/api.ts`; `PATCH /api/v1/auth/me` for the name, title and the
+  other profile fields).
 - Account → Profile → `Profile in <workspace>` (#49, `member_profiles`, `GET/PUT/DELETE /api/v1/workspaces/{id}/profile`):
   a separate title, pronouns, phone and bio for the current workspace. While it is on, the profile popover of that
   workspace shows it in place of the account's parts (an empty part stays empty); name, picture and time zone stay

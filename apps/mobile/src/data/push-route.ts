@@ -11,12 +11,12 @@ const ACCOUNT_PAGES = new Set(['notifications', 'security', 'sessions', 'appeara
 
 /**
  * The app route for a web path: `/chat/<id>?thread=<root>` → `/chat/thread/<root>`, `/views/<view>` →
- * `/tasks/view/<view>`, `/views/<view>/<task>` → `/tasks/<task>`, `/profile/notifications` → `/settings/notifications`, `/mail/…/t/<thread>` → `/mail/<thread>`. `null` for a path the app has no screen for.
+ * `/tasks/view/<view>`, `/views/<view>/<task>` → `/tasks/<task>`, `/profile/notifications` → `/settings/notifications`, `/mail/…/t/<thread>` → `/mail/<thread>`. `/calendar?event=<id>&date=<day>` stays as it is. `null` for a path the app has no screen for.
  */
 export function pushRoute(url: string): string | null {
   const match = /^(?:[a-z]+:\/\/[^/]+)?(\/[^?#]*)?(?:\?([^#]*))?/i.exec(url.trim())
   const path = match?.[1] ?? '/'
-  // React Native's URLSearchParams cannot read: the one key the server sends is read by hand
+  // React Native's URLSearchParams cannot read: the keys the server sends are read by hand
   const threadParam = /(?:^|&)thread=([^&]+)/.exec(match?.[2] ?? '')?.[1]
   const parts = path.split('/').filter(Boolean).map(decodeURIComponent)
   const [section, first, second, third] = parts
@@ -48,6 +48,13 @@ export function pushRoute(url: string): string | null {
       return first && first !== 'import' ? (first === 'trash' ? '/docs/trash' : `/docs/${first}`) : '/docs'
     case 'mail':
       return mailRoute(parts.slice(1))
+    case 'calendar': {
+      const query = match?.[2] ?? ''
+      const event = /(?:^|&)event=([^&]+)/.exec(query)?.[1]
+      const date = /(?:^|&)date=(\d{4}-\d{2}-\d{2})(?:&|$)/.exec(query)?.[1]
+      const params = [event ? `event=${event}` : '', date ? `date=${date}` : ''].filter(Boolean).join('&')
+      return params ? `/calendar?${params}` : '/calendar'
+    }
     case 'activity':
     case 'inbox':
       return '/activity'
@@ -75,6 +82,9 @@ function pushField(request: PushRequest, key: string): string | null {
 }
 
 export const pushUrl = (request: PushRequest) => pushField(request, 'url')
+
+/** The workspace a pushed path names, to open before its screen; most name none. */
+export const pushWorkspace = (url: string) => /[?&]workspace=([^&#]+)/.exec(url)?.[1] ?? null
 
 /** The user the notification is for, so a phone with several accounts opens the right one; older servers send none. */
 export const pushUserId = (request: PushRequest) => pushField(request, 'user_id')

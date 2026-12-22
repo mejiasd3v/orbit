@@ -36,6 +36,7 @@ const WORKSPACE_LINKS = [
   { to: '/docs', label: 'Docs', icon: FileText, enabled: true },
   { to: '/chat', label: 'Chat', icon: MessageSquare, enabled: false },
   { to: '/mail', label: 'Mail', icon: Mail, enabled: true },
+  { to: '/calendar', label: 'Calendar', icon: Calendar, enabled: true },
 ].filter((link) => !(docsHidden && link.to === '/docs'))
 
 // Coolify tile navigation: the row never fills; the icon sits in a 3D tile and the current row shows a pink tile.

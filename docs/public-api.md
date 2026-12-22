@@ -53,8 +53,8 @@ service account has no other token that is not revoked and not expired, Orbit
 disables the service account; its past work keeps its
 name. A new token with the same service-account name enables it again. The
 GitHub integration's service account (named `GitHub`) is never disabled this way.
-A service-account token can use tasks only, not docs, chat or mail. Orbit refuses to create a
-service-account token with `docs:read`, `docs:write`, `chat:read`, `mail:read` or `mail:write` (`422`). Its writes show the service account as the author:
+A service-account token can use tasks only, not docs, chat, mail or the calendar. Orbit refuses to create a
+service-account token with `docs:read`, `docs:write`, `chat:read`, `mail:read`, `mail:write`, `calendar:read` or `calendar:write` (`422`). Its writes show the service account as the author:
 as the creator of the tasks that it makes, and as the author of its comments.
 Its writes do not send notifications (assignments and mentions), because no
 member made them.
@@ -84,8 +84,9 @@ scopes and a webhook scope, which MCP does not use.
 | `workspace:export:personal` | **Personal export** | The same, with `mode: "personal"` |
 | `webhooks:manage` | **Manage webhooks** | The `/webhooks` endpoints. See [Webhooks](#webhooks). |
 
-`tasks:write` includes `tasks:read`, `docs:write` includes `docs:read`, and `mail:write` includes
-`mail:read`.
+`tasks:write` includes `tasks:read`, `docs:write` includes `docs:read`, `mail:write` includes
+`mail:read`, and `calendar:write` includes `calendar:read`. The calendar scopes are for [MCP](mcp.md) only: this
+API has no calendar endpoints.
 `GET /me` works with each valid token.
 `GET /search` works with any of `tasks:read`, `docs:read`, `chat:read` and `mail:read`, and
 searches what they cover (see [Search](#search)).

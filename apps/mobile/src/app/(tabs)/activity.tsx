@@ -7,6 +7,7 @@ import { relativeTime } from '../../data/format'
 import { isMention, notificationCopy, notificationLine, notificationTarget, notificationTaskStatus } from '../../data/inbox'
 import * as api from '../../data/orbit'
 import type { NotificationRecord } from '../../data/orbit'
+import { useTimeZone } from '../../hooks/calendar'
 import { useOrbit } from '../../orbit-context'
 import { useNotifications, usePages, usePeople } from '../../queries'
 import { errorMessage } from '../../session-context'
@@ -28,6 +29,7 @@ export default function ActivityScreen() {
   const notifications = useNotifications()
   const people = usePeople()
   const { colors } = useTheme()
+  const timeZone = useTimeZone()
   const pages = usePages()
   // both the list and the unread list live under this prefix
   const refreshInbox = () => queryClient.invalidateQueries({ queryKey: ['notifications', workspaceId] })
@@ -97,7 +99,7 @@ export default function ActivityScreen() {
           renderItem={({ item }) => {
             const actor = people.find((person) => person.id === item.actor_user_id)
             const page = item.page_id ? pages.data?.find((entry) => entry.id === item.page_id) : undefined
-            const copy = notificationCopy(item, page?.title, actor?.name)
+            const copy = notificationCopy(item, page?.title, actor?.name, timeZone)
             const unread = !item.read_at
             const status = notificationTaskStatus(item)
             return (
@@ -106,7 +108,7 @@ export default function ActivityScreen() {
                 accessibilityLabel={`${unread ? 'Unread. ' : ''}${copy.title}${status ? `. Status: ${status.name}` : ''}`}
                 onPress={() => {
                   if (unread) markRead.mutate(item.id)
-                  const target = notificationTarget(item)
+                  const target = notificationTarget(item, timeZone)
                   if (target) router.push(target as Href)
                 }}
                 className="min-h-14 flex-row items-center gap-2.5 px-3 py-1.5 border-b border-border active:bg-muted"

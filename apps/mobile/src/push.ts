@@ -19,8 +19,8 @@ import * as account from './data/account-api'
 import type { OrbitClient } from './data/orbit'
 import { type ApnsEnvironment, type RelayDevice, registerWithRelay } from './data/push-relay'
 import { accountKey } from './data/accounts'
-import { pushRoute, pushUrl, pushUserId } from './data/push-route'
-import { useOrbit } from './orbit-context'
+import { pushRoute, pushUrl, pushUserId, pushWorkspace } from './data/push-route'
+import { type Orbit, useOrbit } from './orbit-context'
 import { useSession } from './session-context'
 import { storage } from './storage'
 
@@ -180,12 +180,14 @@ export function useRemovePhoneDevice() {
 let switchedFor: string | null = null
 
 /** Opens a tapped notification's screen once, and forgets it so a later sign-in does not open it again. */
-function openHere(response: Notifications.NotificationResponse) {
+function openHere(response: Notifications.NotificationResponse, { workspaceId, workspaces, selectWorkspace }: Pick<Orbit, 'workspaceId' | 'workspaces' | 'selectWorkspace'>) {
   Notifications.clearLastNotificationResponse()
   switchedFor = null
   if (response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return
   const url = pushUrl(response.notification.request)
   const route = url ? pushRoute(url) : null
+  const target = url ? pushWorkspace(url) : null
+  if (target && target !== workspaceId && workspaces.some((workspace) => workspace.id === target)) selectWorkspace(target)
   if (route) router.push(route as Parameters<typeof router.push>[0])
 }
 
@@ -194,12 +196,13 @@ function openHere(response: Notifications.NotificationResponse) {
  * new token, and opens tapped notifications (also the one that launched the app).
  */
 export function usePushNotifications() {
-  const { workspaceId, session } = useOrbit()
+  const orbit = useOrbit()
+  const { workspaceId, session } = orbit
   const { accounts, switchAccount } = useSession()
   const queryClient = useQueryClient()
   // read by the listener, which is added once
-  const latest = useRef({ session, accounts, switchAccount })
-  latest.current = { session, accounts, switchAccount }
+  const latest = useRef({ orbit, session, accounts, switchAccount })
+  latest.current = { orbit, session, accounts, switchAccount }
   const on = useThisDevice().data?.state === 'on'
 
   useEffect(() => {
@@ -217,10 +220,10 @@ export function usePushNotifications() {
      * new account's tree opens it. One for no saved account (signed out of it) opens nothing.
      */
     const open = (response: Notifications.NotificationResponse) => {
-      const { session, accounts, switchAccount } = latest.current
+      const { orbit, session, accounts, switchAccount } = latest.current
       const userId = pushUserId(response.notification.request)
       const id = response.notification.request.identifier
-      if (!userId || userId === session.userId) return openHere(response)
+      if (!userId || userId === session.userId) return openHere(response, orbit)
       // the switch to its account did not open it (offline, or that session ended): drop it
       if (switchedFor === id) {
         switchedFor = null

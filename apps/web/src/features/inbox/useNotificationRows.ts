@@ -5,6 +5,7 @@ import { useWorkspace } from '@/features/workspaces/workspaceContext'
 import { useMembers } from '@/features/workspaces/api'
 import { usePageTree } from '@/features/docs/api/pages'
 import { notificationPull, notificationTarget, useMarkNotificationRead } from '@/features/inbox/api'
+import { useMailTimeZone } from '@/features/mail/compose/useMailTimeZone'
 import { useOpenPull } from '@/features/pulls/components/PullLink'
 
 /** What a row needs to show and open notifications: the actors, the page titles and the read mutation, loaded once for the list. */
@@ -16,10 +17,13 @@ export function useNotificationRows(notifications: NotificationRecord[]) {
   const members = useMembers(workspace.id)
   const pageTree = usePageTree(workspace.id, notifications.some((notification) => notification.page_id))
   const markRead = useMarkNotificationRead(workspace.id)
+  const timeZone = useMailTimeZone()
   // one lookup for each row, not a search through every member and page
   const memberById = useMemo(() => new Map((members.data ?? []).map((member) => [member.id, member])), [members.data])
   const titleById = useMemo(() => new Map((pageTree.data ?? []).map((page) => [page.id, page.title])), [pageTree.data])
   return {
+    /** The zone the reader reads times in. */
+    timeZone,
     actor: (notification: NotificationRecord) => memberById.get(notification.actor_user_id),
     pageTitle: (notification: NotificationRecord) => (notification.page_id ? titleById.get(notification.page_id) : undefined),
     markRead: (notification: NotificationRecord) => {
@@ -35,9 +39,9 @@ export function useNotificationRows(notifications: NotificationRecord[]) {
         openPull(pull)
         return
       }
-      const target = notificationTarget(notification)
+      const target = notificationTarget(notification, timeZone)
       if (!target) return
-      if (notification.page_id || notification.chat_conversation_id || notification.import_id || notification.kind === 'chat_reported') {
+      if (notification.page_id || notification.chat_conversation_id || notification.import_id || notification.event_id || notification.kind === 'chat_reported') {
         navigate(target)
         return
       }

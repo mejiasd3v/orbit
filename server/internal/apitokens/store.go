@@ -37,7 +37,7 @@ func ValidCombination(scopes []Scope, serviceAccount bool) bool {
 		switch scope {
 		case WorkspaceExport, WorkspaceExportPersonal:
 			export = true
-		case DocsRead, DocsWrite, ChatRead, MailRead, MailWrite, WebhooksManage:
+		case DocsRead, DocsWrite, ChatRead, MailRead, MailWrite, CalendarRead, CalendarWrite, WebhooksManage:
 			content = true
 		}
 	}

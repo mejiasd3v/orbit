@@ -64,3 +64,15 @@ test('a chat report opens the reports and names the reporter', () => {
   expect(notificationCopy(reported, undefined, 'Ada')).toEqual({ title: 'Ada reported a chat message', body: 'Open the reports to see the message.' })
   expect(isMention(reported)).toBe(false)
 })
+
+test('an event notice names the event and its time in the reader zone, and opens its day', () => {
+  const invited = notification({ kind: 'event_invited', event_id: 'e1', event_title: 'Plan', event_starts_at: '2027-01-05T23:00:00Z', event_all_day: false })
+  const copy = notificationCopy(invited, undefined, 'Ada', 'Asia/Tokyo', 'en-US')
+  expect([copy.title, copy.body.replace(/\s/g, ' ')]).toEqual(['Ada invited you to an event', 'Plan, Wed, Jan 6, 8:00 AM'])
+  expect(notificationTarget(invited, 'Asia/Tokyo')).toBe('/calendar?event=e1&date=2027-01-06')
+  // the days of an all-day event are UTC days
+  const reminder = { ...invited, kind: 'event_reminder', event_starts_at: '2027-01-05T00:00:00Z', event_all_day: true }
+  expect(notificationCopy(reminder, undefined, 'Ada', 'America/New_York', 'en-US')).toEqual({ title: 'Plan', body: 'Starts Tue, Jan 5' })
+  expect(notificationTarget(reminder, 'America/New_York')).toBe('/calendar?event=e1&date=2027-01-05')
+  expect(notificationLine(reminder, 'Starts Tue, Jan 5', 'Ada')).toBe('Starts Tue, Jan 5')
+})

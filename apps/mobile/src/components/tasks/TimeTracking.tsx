@@ -138,7 +138,7 @@ export function TimeEntryForm({
 }
 
 /** A form row that opens a choice under it: `Date   Nov 10 ⌄`. */
-function FormRow({ label, value, icon, open, onPress }: { label: string; value: string; icon: 'calendar' | 'user'; open: boolean; onPress: () => void }) {
+export function FormRow({ label, value, icon, open, onPress }: { label: string; value: string; icon: 'calendar' | 'user' | 'people'; open: boolean; onPress: () => void }) {
   const { colors } = useTheme()
   return (
     <Pressable

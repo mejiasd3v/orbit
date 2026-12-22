@@ -5,7 +5,7 @@ package apitokens
 import "strings"
 
 // Scope is ApiTokenScope: what a credential may do. API tokens and OAuth grants use the same names; tasks:write
-// includes tasks:read, docs:write includes docs:read, and mail:write includes mail:read.
+// includes tasks:read, docs:write includes docs:read, and so on for mail and calendar.
 type Scope string
 
 const (
@@ -17,6 +17,8 @@ const (
 	ChatRead                Scope = "chat:read"
 	MailRead                Scope = "mail:read"
 	MailWrite               Scope = "mail:write"
+	CalendarRead            Scope = "calendar:read"
+	CalendarWrite           Scope = "calendar:write"
 	WorkspaceExport         Scope = "workspace:export"
 	WorkspaceExportPersonal Scope = "workspace:export:personal"
 	WebhooksManage          Scope = "webhooks:manage"
@@ -24,7 +26,7 @@ const (
 
 // AllScopes is ApiTokenScope::ALL, the canonical order.
 var AllScopes = [...]Scope{TasksRead, TasksWrite, TasksImport, DocsRead, DocsWrite, ChatRead, MailRead, MailWrite,
-	WorkspaceExport, WorkspaceExportPersonal, WebhooksManage}
+	CalendarRead, CalendarWrite, WorkspaceExport, WorkspaceExportPersonal, WebhooksManage}
 
 func (s Scope) String() string { return string(s) }
 

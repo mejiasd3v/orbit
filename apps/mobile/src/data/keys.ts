@@ -36,6 +36,12 @@ export const keys = {
   pages: (workspaceId: string) => ['pages', workspaceId] as const,
   page: (workspaceId: string, pageId: string) => ['page', workspaceId, pageId] as const,
   teamspaces: (workspaceId: string) => ['teamspaces', workspaceId] as const,
+  /** Everything of the calendar, so one workspace event refreshes the calendars, the ranges and an open event. */
+  calendar: (workspaceId: string) => ['calendar', workspaceId] as const,
+  calendars: (workspaceId: string) => ['calendar', workspaceId, 'list'] as const,
+  calendarRanges: (workspaceId: string) => ['calendar', workspaceId, 'range'] as const,
+  calendarRange: (workspaceId: string, from: string, to: string) => ['calendar', workspaceId, 'range', from, to] as const,
+  calendarEvent: (workspaceId: string, eventId: string) => ['calendar', workspaceId, 'event', eventId] as const,
   customPages: (workspaceId: string) => ['custom-pages', workspaceId] as const,
   /** A linked view's detail sits under the database's own key, so refreshing the database refreshes it too. */
   database: (workspaceId: string, databaseId: string, linkId = '') => (linkId ? ['database', workspaceId, databaseId, linkId] : ['database', workspaceId, databaseId]),
@@ -84,7 +90,7 @@ export type QueryKey = readonly string[]
  * notifications are in it, as on the web, where the event refreshes the whole workspace.
  */
 export function workspaceDataKeys(workspaceId: string): QueryKey[] {
-  return (['tasks', 'task', 'comments', 'task-activity', 'projects', 'statuses', 'labels', 'milestones', 'cycles', 'members', 'workspace-profile', 'notifications', 'pages', 'page', 'teamspaces', 'database'] as const).map(
+  return (['tasks', 'task', 'comments', 'task-activity', 'projects', 'statuses', 'labels', 'milestones', 'cycles', 'members', 'workspace-profile', 'notifications', 'pages', 'page', 'teamspaces', 'database', 'calendar'] as const).map(
     (resource) => [resource, workspaceId],
   )
 }

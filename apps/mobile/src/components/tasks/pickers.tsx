@@ -159,14 +159,14 @@ export function EstimateChoices({ value, onSelect }: { value: number | null; onS
   )
 }
 
-/** The workspace members with a check each: every tap changes the assignees and the sheet stays open. */
-export function PeopleChoices({ people, value, onChange }: { people: readonly Person[]; value: readonly string[]; onChange: (ids: string[]) => void }) {
+/** The workspace members with a check each: every tap changes the assignees (or an event's people) and the sheet stays open. */
+export function PeopleChoices({ people, value, onChange, placeholder = 'Change assignees…' }: { people: readonly Person[]; value: readonly string[]; onChange: (ids: string[]) => void; placeholder?: string }) {
   const [query, setQuery] = useState('')
   const needle = query.trim().toLowerCase()
   const shown = people.filter((person) => !needle || person.name.toLowerCase().includes(needle))
   return (
     <>
-      <SheetSearch value={query} onChange={setQuery} placeholder="Change assignees…" />
+      <SheetSearch value={query} onChange={setQuery} placeholder={placeholder} />
       <SheetList>
         {shown.map((person) => (
           <SheetRow key={person.id} label={person.name} leading={<Avatar id={person.id} name={person.name} size={20} />} checked={value.includes(person.id)} onPress={() => onChange(toggleId(value, person.id))} />

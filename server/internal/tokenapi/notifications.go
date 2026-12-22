@@ -42,6 +42,9 @@ type NotificationView struct {
 	GithubPullNumber   *int64            `json:"github_pull_number"`
 	GithubActorLogin   *string           `json:"github_actor_login"`
 	GithubReviewState  *string           `json:"github_review_state"`
+	EventID            *id.ID            `json:"event_id"`
+	EventStartsAt      *timestamp.Millis `json:"event_starts_at"`
+	EventTitle         *string           `json:"event_title"`
 	ReadAt             *timestamp.Millis `json:"read_at"`
 	CreatedAt          timestamp.Millis  `json:"created_at"`
 }
@@ -51,7 +54,8 @@ func newNotificationView(n tasks.NotificationRecord) NotificationView {
 		PageID: n.PageID, PageThreadID: n.PageThreadID, PageCommentID: n.PageCommentID,
 		ChatConversationID: n.ChatConversationID, ChatMessageID: n.ChatMessageID, ImportSource: n.ImportSource,
 		ImportStatus: n.ImportStatus, GithubRepository: n.GithubRepository, GithubPullNumber: n.GithubPullNumber,
-		GithubActorLogin: n.GithubActorLogin, GithubReviewState: n.GithubReviewState, ReadAt: n.ReadAt,
+		GithubActorLogin: n.GithubActorLogin, GithubReviewState: n.GithubReviewState,
+		EventID: n.EventID, EventStartsAt: n.EventStartsAt, EventTitle: n.EventTitle, ReadAt: n.ReadAt,
 		CreatedAt: n.CreatedAt}
 }
 
@@ -310,6 +314,8 @@ func (a *Authorized) visibleTargets(ctx context.Context, targets []target) ([]bo
 			visible = docs
 		case "chat_mentioned", "chat_reported":
 			visible = chatRead
+		case "event_invited", "event_reminder":
+			visible = p.Allows(apitokens.CalendarRead)
 		case "import_finished":
 			visible = true
 		case "github_review_requested", "github_review", "github_merged":

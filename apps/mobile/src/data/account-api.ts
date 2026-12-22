@@ -356,6 +356,7 @@ export const NOTIFICATION_CHOICES: readonly { field: keyof NotificationPrefs; la
   { field: 'task_assigned', label: 'Tasks assigned to me' },
   { field: 'mentions', label: 'Mentions in comments and pages' },
   { field: 'github', label: 'GitHub pull requests' },
+  { field: 'calendar', label: 'Calendar invitations and reminders' },
 ]
 
 // ---- workspace
